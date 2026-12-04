@@ -17,7 +17,9 @@ Dashboard, Detail SKU, Proyeksi Stok, Jadwal PM, Rencana Pesanan, dan Biaya memb
 
 5. Panggil `health` dengan POST ber-secret dan periksa `spreadsheetId` serta `inventoryOnly: true`. Verifikasi action di tabel berikut dan bandingkan hasilnya dengan workbook. Buka enam halaman inventori dan periksa badge **Google Sheets** sebelum mengaktifkan konfigurasi di produksi.
 
-Untuk workbook gabungan, isi `WARES_INVENTORY_SPREADSHEET_ID` dengan ID workbook gabungan dan biarkan `WARES_INVENTORY_ONLY` serta kedua variabel `INVENTORY_SHEETS_API_*` kosong. Dengan `INVENTORY_SOURCE=sheets`, inventori menggunakan `GOOGLE_SHEETS_API_URL` dan `GOOGLE_SHEETS_API_SECRET` yang sama dengan adapter operasional. Simpan semua secret di konfigurasi server.
+Untuk workbook gabungan, isi `WARES_OPERATIONAL_SPREADSHEET_ID` dengan ID workbook gabungan dan biarkan `WARES_INVENTORY_ONLY` serta kedua variabel `INVENTORY_SHEETS_API_*` kosong. Bila `WARES_INVENTORY_SPREADSHEET_ID` kosong, pembacaan inventori memakai ID operasional tersebut. Dengan `INVENTORY_SOURCE=sheets`, inventori menggunakan `GOOGLE_SHEETS_API_URL` dan `GOOGLE_SHEETS_API_SECRET` yang sama dengan adapter operasional. Periksa hasil `health` untuk memastikan tab Master Data, jurnal masuk/keluar, dan templat laporan siap sebelum mengalihkan sumber operasional.
+
+Halaman inventori yang sedang terlihat membaca ulang secara berkala saat memakai sumber Sheets.
 
 ## Kontrak action
 

@@ -1,5 +1,7 @@
 import { TopBar } from "@/components/top-bar";
+import { SegarkanInventori } from "@/components/inventory/segarkan-inventori";
 import { requireProfile } from "@/lib/auth";
+import { sumberInventory } from "@/lib/inventory/source";
 import { isLocalMode } from "@/lib/local-mode";
 import { peranDariProfile } from "@/lib/roles";
 
@@ -8,6 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen flex-col">
+      <SegarkanInventori aktif={sumberInventory() === "sheets"} />
       <TopBar
         namaLengkap={profile.nama_lengkap}
         peran={peranDariProfile(profile)}

@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useSegarkanSaatTerlihat } from "@/components/use-segarkan-saat-terlihat";
 import type {
   MasterDataItem,
   MasterDataSource,
@@ -172,9 +173,11 @@ function jenisGangguan(gagal: GagalMuat, source: MasterDataSource | null) {
 export function MasterDataEditor({
   source,
   sourceConfigReason,
+  segarkanOtomatis = false,
 }: {
   source: MasterDataSource | null;
   sourceConfigReason?: "MISSING" | "INVALID";
+  segarkanOtomatis?: boolean;
 }) {
   const [items, setItems] = useState<MasterDataItem[]>([]);
   const [racks, setRacks] = useState<RackOption[]>([]);
@@ -213,6 +216,7 @@ export function MasterDataEditor({
   const [itemDiedit, setItemDiedit] = useState<MasterDataItem | null>(null);
   const [form, setForm] = useState<FormMaterial>(FORM_AWAL);
   const mirrorWatchRef = useRef(0);
+  const versiMuatRef = useRef(0);
 
   const muatData = useCallback(async (awal = false) => {
     if (source === null) {
@@ -222,6 +226,7 @@ export function MasterDataEditor({
     }
     awal ? setMemuat(true) : setMenyegarkan(true);
     setError(null);
+    const versi = ++versiMuatRef.current;
 
     try {
       // Kedua sumber dibaca paralel, tetapi kegagalan daftar Rack tidak boleh
@@ -230,6 +235,7 @@ export function MasterDataEditor({
         ambilEndpoint<MasterDataResponse>("/api/master-data"),
         ambilEndpoint<RackResponse>("/api/racks"),
       ]);
+      if (versi !== versiMuatRef.current) return;
 
       if (responsMaster.status === "rejected") {
         setGagalMuat({
@@ -301,18 +307,26 @@ export function MasterDataEditor({
         }
       }
     } catch (e) {
+      if (versi !== versiMuatRef.current) return;
       setGagalMuat({
         pesan: e instanceof Error ? e.message : "Terjadi kesalahan saat menyiapkan Master Data.",
       });
     } finally {
-      setMemuat(false);
-      setMenyegarkan(false);
+      if (versi === versiMuatRef.current) {
+        setMemuat(false);
+        setMenyegarkan(false);
+      }
     }
   }, [source]);
 
   useEffect(() => {
     void muatData(true);
   }, [muatData]);
+
+  const segarkanDaftar = useCallback(() => { void muatData(); }, [muatData]);
+  useSegarkanSaatTerlihat(
+    segarkanDaftar, segarkanOtomatis && !memuat && !menyegarkan && !menyimpan && !dialogTerbuka
+  );
 
   useEffect(() => () => {
     mirrorWatchRef.current += 1;
@@ -538,7 +552,7 @@ export function MasterDataEditor({
   }
 
   async function nonaktifkan(item: MasterDataItem) {
-    if (!penulisanTersedia) return;
+    if (!penulisanTersedia || menyimpan) return;
     const disetujui = window.confirm(
       `Nonaktifkan ${item.nama_barang}? Material akan disembunyikan dari pilihan transaksi, tetapi barisnya tetap tersimpan.`
     );
@@ -548,6 +562,7 @@ export function MasterDataEditor({
     setError(null);
     setPesan(null);
     setPeringatan(null);
+    setMenyimpan(true);
     try {
       const response = await fetch(`/api/master-data/${encodeURIComponent(String(item.id))}`, {
         method: "DELETE",
@@ -576,8 +591,11 @@ export function MasterDataEditor({
       if (mirrorQueued && mirrorItemId) {
         void pantauMirror(mirrorItemId, `${item.nama_barang} sudah dinonaktifkan di database.`);
       }
+      if (source === "sheets") await muatData();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Material gagal dinonaktifkan.");
+    } finally {
+      setMenyimpan(false);
     }
   }
 

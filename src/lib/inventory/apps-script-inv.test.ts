@@ -30,7 +30,8 @@ type Sheet = unknown[][];
 function muat(
   grids: Record<string, Sheet>,
   inventoryOnly = false,
-  spreadsheetId = inventoryOnly ? "workbook-inventori-tes" : ""
+  spreadsheetId = inventoryOnly ? "workbook-inventori-tes" : "",
+  operationalSpreadsheetId = ""
 ) {
   const Utilities = {
     formatDate(date: Date, _tz: string, pattern: string) {
@@ -42,6 +43,7 @@ function muat(
   };
   const workbook = {
     getId: () => "workbook-inventori-tes",
+    getName: () => "Workbook inventori tes",
     getSheetByName(name: string) {
       if (!(name in grids)) return null;
       return {
@@ -53,7 +55,7 @@ function muat(
     },
   };
   const SpreadsheetApp = {
-    getActiveSpreadsheet: () => inventoryOnly ? null : workbook,
+    getActiveSpreadsheet: () => inventoryOnly || operationalSpreadsheetId ? null : workbook,
     openById(id: string) {
       assert.equal(id, workbook.getId());
       return workbook;
@@ -65,6 +67,7 @@ function muat(
         if (key === "WARES_API_SECRET") return "secret-tes";
         if (key === "WARES_INVENTORY_ONLY") return inventoryOnly ? "1" : "";
         if (key === "WARES_INVENTORY_SPREADSHEET_ID") return spreadsheetId;
+        if (key === "WARES_OPERATIONAL_SPREADSHEET_ID") return operationalSpreadsheetId;
         return null;
       },
     }),
@@ -438,6 +441,19 @@ test("web app khusus inventori melaporkan konfigurasi ketika ID workbook kosong"
   const context = muat({ OP_PM: gridOpPm() }, true, "");
   const result = JSON.parse(String(context.handleWebRequest_({ action: "health", secret: "secret-tes" })));
   assert.equal(result.error.code, "NOT_CONFIGURED");
+});
+
+test("web app gabungan membaca kesiapan stok dan jadwal PM dari workbook yang sama lewat ID", () => {
+  const context = muat({ "MASTER DATA": [], MASUK: [], OP_PM: gridOpPm() }, false, "", "workbook-inventori-tes");
+  const request = (action: string) => JSON.parse(String(context.handleWebRequest_({ action, secret: "secret-tes" })));
+  const health = request("health");
+  assert.equal(health.ok, true);
+  assert.equal(health.data.spreadsheetId, "workbook-inventori-tes");
+  assert.equal(health.data.masterSheetReady, true);
+  assert.equal(health.data.incomingSheetReady, true);
+  assert.equal(health.data.outgoingSheetReady, false);
+  assert.equal(health.data.reportTemplateReady, false);
+  assert.equal(request("inv.pm").ok, true);
 });
 
 test("inv.dashboard-analysis mempertahankan format, urutan tabel, dan sel kosong dari workbook", () => {

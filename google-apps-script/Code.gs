@@ -283,13 +283,23 @@ function handleWebRequest_(request) {
   }
 }
 
+function operationalWorkbook_() {
+  var properties = PropertiesService.getScriptProperties();
+  var id = String(properties.getProperty("WARES_OPERATIONAL_SPREADSHEET_ID") || "").trim();
+  var workbook = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+  if (!workbook) {
+    throw apiError_("NOT_CONFIGURED", "Isi WARES_OPERATIONAL_SPREADSHEET_ID pada Script Properties.");
+  }
+  return workbook;
+}
+
 /**
  * Identitas workbook hanya dikirim melalui action POST yang sudah melewati
  * pemeriksaan secret. Backfill memakainya untuk mencegah URL deployment dari
  * spreadsheet lama dipakai tanpa sengaja.
  */
 function integrationInfo_() {
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var rackInfo = rackSourceInfo_();
   var rackCount = getRackOptions_().length;
   return {
@@ -299,6 +309,9 @@ function integrationInfo_() {
     spreadsheetId: spreadsheet.getId(),
     spreadsheetName: spreadsheet.getName(),
     masterSheetReady: Boolean(spreadsheet.getSheetByName(WARES.MASTER_SHEET)),
+    incomingSheetReady: Boolean(spreadsheet.getSheetByName(WARES.INCOMING_SHEET)),
+    outgoingSheetReady: Boolean(spreadsheet.getSheetByName(WARES.OUTGOING_SHEET)),
+    reportTemplateReady: Boolean(spreadsheet.getSheetByName(WARES.TEMPLATE_SHEET)),
     kpiSheetReady: Boolean(spreadsheet.getSheetByName(WARES.KPI_SHEET)),
     rackSheetReady: rackCount === 50,
     rackSource: rackInfo.source,
@@ -307,7 +320,7 @@ function integrationInfo_() {
 }
 
 function rackSourceInfo_() {
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   if (spreadsheet.getSheetByName(WARES.RACK_SHEET)) {
     return { source: "workbook" };
   }
@@ -331,7 +344,7 @@ function rackSourceInfo_() {
 }
 
 function getRackOptions_() {
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var sheet = spreadsheet.getSheetByName(WARES.RACK_SHEET);
   if (!sheet) {
     var externalId = PropertiesService.getScriptProperties()
@@ -409,7 +422,7 @@ function findHeaderWithAliases_(sheet, requiredAliases) {
 }
 
 function ensureMasterLayout_(ensureStatus) {
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var sheet = requireSheet_(spreadsheet, WARES.MASTER_SHEET);
   var header = findHeaderWithAliases_(sheet, {
     no: ["NO.", "NO"],
@@ -662,7 +675,7 @@ function syncMasterEditToCurrentStock_(before, after, masterRows) {
   var allowNameFallback = sameNameRows.length === 1;
 
   if (identityChanged) {
-    var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    var spreadsheet = operationalWorkbook_();
     syncCurrentMonthJournalIdentity_(
       requireSheet_(spreadsheet, WARES.INCOMING_SHEET),
       "incoming",
@@ -938,7 +951,7 @@ function setupDashboardKpi() {
 }
 
 function setupDashboardKpi_() {
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var sheet = spreadsheet.getSheetByName(WARES.KPI_SHEET);
   var dibuat = false;
   if (!sheet) {
@@ -1090,7 +1103,7 @@ function styleKpiSheet_(sheet) {
  * bukan hasil persen, agar website menghitung dengan rumus yang sama persis.
  */
 function getKpiData_() {
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var sheet = spreadsheet.getSheetByName(WARES.KPI_SHEET);
   if (!sheet) {
     throw apiError_(
@@ -1350,7 +1363,7 @@ function enrichStockFromMaster_(stockItems) {
  */
 function syncReportFromJournalsCached_(report, layout) {
   var cache = CacheService.getScriptCache();
-  var key = "wares-report-sync-" + report.getSheetId();
+  var key = reportSyncCacheKey_(report);
   if (cache.get(key)) return;
   syncReportFromJournals_(report, layout);
   cache.put(key, "1", WARES.STOCK_SYNC_CACHE_SECONDS);
@@ -1358,7 +1371,11 @@ function syncReportFromJournalsCached_(report, layout) {
 
 function invalidateReportSyncCache_(report) {
   if (!report) return;
-  CacheService.getScriptCache().remove("wares-report-sync-" + report.getSheetId());
+  CacheService.getScriptCache().remove(reportSyncCacheKey_(report));
+}
+
+function reportSyncCacheKey_(report) {
+  return "wares-report-sync-" + report.getParent().getId() + "-" + report.getSheetId();
 }
 
 /**
@@ -1419,7 +1436,7 @@ function calculateJournalClosingStocksForTargets_(report, layout, materials) {
     else targetsByName[nameKey] = material.row;
   });
 
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   addJournalMovementsForTargets_(
     requireSheet_(spreadsheet, WARES.INCOMING_SHEET),
     "incoming",
@@ -1482,7 +1499,7 @@ function addJournalMovementsForTargets_(
 
 function recordIncoming_(raw) {
   var input = validateIncoming_(raw);
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var journal = requireSheet_(spreadsheet, WARES.INCOMING_SHEET);
   var layout = ensureJournalLayout_(journal, "incoming");
   var report = ensureCurrentMonthReport_(input.date);
@@ -1557,7 +1574,7 @@ function getOutgoingStatus_(raw) {
   raw = raw || {};
   var requestId = limitedText_(raw.request_id || raw.requestId, "requestId", 128, true);
   var wantedToken = limitedText_(raw.sync_token || raw.syncToken, "syncToken", 128, false);
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var journal = requireSheet_(spreadsheet, WARES.OUTGOING_SHEET);
   var requiredVisible = ["TANGGAL", "BARANG", "JUMLAH KELUAR", "KETERANGAN", "EQUIPMENT", "PIC"];
   var header = findJournalHeader_(journal, requiredVisible);
@@ -1678,7 +1695,7 @@ function getIncomingStatus_(raw) {
     raw.transaction_id || raw.transactionId,
     "transactionId"
   );
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var journal = requireSheet_(spreadsheet, WARES.INCOMING_SHEET);
   var requiredVisible = ["TANGGAL", "BARANG", "JUMLAH MASUK", "KETERANGAN"];
   var header = findJournalHeader_(journal, requiredVisible);
@@ -1738,7 +1755,7 @@ function getIncomingStatus_(raw) {
  */
 function replaceOutgoing_(raw) {
   var input = validateOutgoing_(raw);
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var journal = requireSheet_(spreadsheet, WARES.OUTGOING_SHEET);
   var layout = ensureJournalLayout_(journal, "outgoing");
   var report = ensureCurrentMonthReport_(input.date);
@@ -1976,7 +1993,7 @@ function validateOutgoing_(raw) {
 
 function ensureCurrentMonthReport_(date) {
   date = date ? parseDate_(date) : new Date();
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var targetName = reportName_(date);
   var existing = spreadsheet.getSheetByName(targetName);
   if (existing && getReportState_(existing) !== "BUILDING") return existing;
@@ -2299,7 +2316,7 @@ function closingFormulaForRow_(row, layout) {
 function refreshReportDay_(report, reportLayout, material, date) {
   date = parseDate_(date);
   if (report.getName() !== reportName_(date)) {
-    var other = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(reportName_(date));
+    var other = operationalWorkbook_().getSheetByName(reportName_(date));
     if (!other) return;
     report = other;
     reportLayout = detectReportLayout_(other);
@@ -2314,7 +2331,7 @@ function refreshReportDay_(report, reportLayout, material, date) {
 }
 
 function journalDeltaForDay_(material, date) {
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var incoming = requireSheet_(spreadsheet, WARES.INCOMING_SHEET);
   var outgoing = requireSheet_(spreadsheet, WARES.OUTGOING_SHEET);
   return sumJournalForDay_(incoming, ensureJournalLayout_(incoming, "incoming"), material, date, 1) +
@@ -2363,7 +2380,7 @@ function syncReportFromJournals_(report, layout) {
     else byName[nameKey] = offset;
   });
 
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   aggregateJournalMonth_(
     requireSheet_(spreadsheet, WARES.INCOMING_SHEET), "incoming", 1,
     month, matrix, byCode, byName, duplicateNames, layout.dayColumnCount
@@ -2395,7 +2412,7 @@ function aggregateJournalMonth_(sheet, kind, sign, month, matrix, byCode, byName
 }
 
 function propagateMaterialForward_(material, fromDate) {
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var sourceMonth = new Date(fromDate.getFullYear(), fromDate.getMonth(), 1);
   var reports = spreadsheet.getSheets().map(function (sheet) {
     return { sheet: sheet, month: parseReportMonth_(sheet.getName()) };
@@ -2628,7 +2645,7 @@ function deleteJournalRows_(sheet, rows) {
 }
 
 function getIncomingNotes_() {
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var sheet = requireSheet_(spreadsheet, WARES.INCOMING_SHEET);
   var layout = ensureJournalLayout_(sheet, "incoming");
   var lastRow = sheet.getLastRow();
@@ -2648,7 +2665,7 @@ function getIncomingNotes_() {
 
 /** Versi metadata read-only: tidak membuat kolom teknis dan tidak perlu lock. */
 function getIncomingNotesReadOnly_() {
-  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  var spreadsheet = operationalWorkbook_();
   var sheet = requireSheet_(spreadsheet, WARES.INCOMING_SHEET);
   var header = findJournalHeader_(sheet, ["TANGGAL", "BARANG", "JUMLAH MASUK", "KETERANGAN"]);
   if (!header) throw apiError_("INVALID_SHEET", "Header sheet " + sheet.getName() + " tidak ditemukan.");
@@ -2855,14 +2872,10 @@ function inventoryWorkbook_() {
   var id = String(properties.getProperty("WARES_INVENTORY_SPREADSHEET_ID") || "").trim();
   if (id) return SpreadsheetApp.openById(id);
 
-  // A Web App can run without an active spreadsheet, even from a bound project.
-  var workbook = properties.getProperty("WARES_INVENTORY_ONLY") === "1"
-    ? null
-    : SpreadsheetApp.getActiveSpreadsheet();
-  if (!workbook) {
+  if (properties.getProperty("WARES_INVENTORY_ONLY") === "1") {
     throw apiError_("NOT_CONFIGURED", "Isi WARES_INVENTORY_SPREADSHEET_ID pada Script Properties.");
   }
-  return workbook;
+  return operationalWorkbook_();
 }
 
 function invGrid_(name, workbook) {

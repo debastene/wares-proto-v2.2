@@ -1,6 +1,7 @@
 import { AksesTerkunci } from "@/components/akses-terkunci";
 import { MasterDataEditor } from "@/components/master-data-editor";
 import { requireProfile } from "@/lib/auth";
+import { isLocalMode } from "@/lib/local-mode";
 import { inspectMasterSource } from "@/lib/master-data/config";
 
 export const metadata = { title: "Master Data — WARES" };
@@ -32,6 +33,7 @@ export default async function MasterDataPage() {
         </p>
       </div>
       <MasterDataEditor
+        segarkanOtomatis={!isLocalMode() && sourceConfig.ok && sourceConfig.source === "sheets"}
         source={sourceConfig.ok ? sourceConfig.source : null}
         sourceConfigReason={sourceConfig.ok ? undefined : sourceConfig.reason}
       />
