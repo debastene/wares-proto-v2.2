@@ -40,6 +40,7 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
   const pie = data.type === "pie";
   const points = pie ? data.points.filter(({ values }) => (values[0] ?? 0) > 0) : data.points;
   const punyaData = points.some(({ values }) => values.some((value) => value !== null));
+  const transaksiKosong = data.sheet === "TRANSAKSI" && punyaData && points.every(({ values }) => values[0] === 0);
   const warnaBagian = (label: string, index: number) => {
     if (data.sheet === "DASHBOARD") {
       if (label === "Kritis") return "#d95a4b";
@@ -59,7 +60,19 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
         <p className="font-mono text-[11px] text-muted">{data.sheet.trim()}</p>
       </CardHeader>
       <CardContent>
-        {punyaData ? (
+        {data.sheet === "TRANSAKSI" && punyaData && (
+          <dl className="mb-4 grid grid-cols-3 gap-2">
+            {points.map(({ label, values }) => (
+              <div className="rounded-lg border border-border bg-bg px-2.5 py-2.5" key={label}>
+                <dt className="text-xs font-medium text-muted">{label}</dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums text-ink">{formatAngka(values[0] ?? 0)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {transaksiKosong ? (
+          <p className="text-sm text-muted">0 transaksi tercatat di tab TRANSAKSI.</p>
+        ) : punyaData ? (
           <>
             <div className="min-w-0 border-t border-border pt-3" style={{ height: bar ? Math.max(224, points.length * 25 + 50) : 232 }}>
               <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={40}>
@@ -123,7 +136,7 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
           </>
         ) : (
           <p className="flex min-h-44 items-center justify-center border-t border-border text-sm text-muted">
-            {data.sheet === "TRANSAKSI" ? "Belum ada transaksi tercatat." : "Belum ada angka yang bisa ditampilkan."}
+            {data.sheet === "TRANSAKSI" ? "Data tab TRANSAKSI belum dapat dibaca." : "Belum ada angka yang bisa ditampilkan."}
           </p>
         )}
       </CardContent>

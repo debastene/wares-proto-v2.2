@@ -17,7 +17,7 @@ function angka(nilai: number) {
   return nilai.toLocaleString("id-ID", { maximumFractionDigits: 3 });
 }
 
-export function StockInfo() {
+export function StockInfo({ dariFinal = false }: { dariFinal?: boolean }) {
   const permintaanAktif = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
   const waktuMuatTerakhirRef = useRef(0);
@@ -146,7 +146,7 @@ export function StockInfo() {
                 id="cari-stok"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Nama atau kode material…"
+                placeholder={dariFinal ? "Nama material…" : "Nama atau kode material…"}
                 className="pl-9"
               />
             </div>
@@ -206,7 +206,7 @@ export function StockInfo() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="font-semibold leading-snug text-ink">{item.nama_barang}</h2>
-                    <p className="mt-0.5 text-xs text-muted">{item.kode_barang ?? "Tanpa kode"}</p>
+                    {!dariFinal && <p className="mt-0.5 text-xs text-muted">{item.kode_barang ?? "Tanpa kode"}</p>}
                   </div>
                   <Badge
                     variant={item.stok > 0 ? "default" : "outline"}
@@ -223,18 +223,18 @@ export function StockInfo() {
                     <dt className="text-xs text-muted">Kategori</dt>
                     <dd className="mt-0.5 text-ink">{item.kategori || "—"}</dd>
                   </div>
-                  <div>
+                  {!dariFinal && <div>
                     <dt className="text-xs text-muted">Lokasi</dt>
                     <dd className="mt-0.5 text-ink">{item.lokasi || "—"}</dd>
-                  </div>
-                  <div className="col-span-2">
+                  </div>}
+                  {!dariFinal && <div className="col-span-2">
                     <dt className="text-xs text-muted">Rack / Area</dt>
                     <dd className="mt-0.5 text-ink">
                       {item.rack != null || item.area
                         ? `Rack ${item.rack ?? "—"} / ${item.area || "—"}`
                         : "—"}
                     </dd>
-                  </div>
+                  </div>}
                 </dl>
               </article>
             ))}
@@ -244,28 +244,28 @@ export function StockInfo() {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Kode</TableHead>
+                  {!dariFinal && <TableHead>Kode</TableHead>}
                   <TableHead>Nama Material</TableHead>
                   <TableHead>Kategori</TableHead>
-                  <TableHead>Lokasi</TableHead>
-                  <TableHead>Rack / Area</TableHead>
+                  {!dariFinal && <TableHead>Lokasi</TableHead>}
+                  {!dariFinal && <TableHead>Rack / Area</TableHead>}
                   <TableHead className="text-right">Stok</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {hasil.map((item, index) => (
                   <TableRow key={item.kode_barang ?? `${item.nama_barang}-${index}`}>
-                    <TableCell className="whitespace-nowrap font-mono text-xs text-muted">
+                    {!dariFinal && <TableCell className="whitespace-nowrap font-mono text-xs text-muted">
                       {item.kode_barang ?? "—"}
-                    </TableCell>
+                    </TableCell>}
                     <TableCell className="font-medium text-ink">{item.nama_barang}</TableCell>
                     <TableCell className="text-muted">{item.kategori || "—"}</TableCell>
-                    <TableCell className="text-muted">{item.lokasi || "—"}</TableCell>
-                    <TableCell className="whitespace-nowrap text-muted">
+                    {!dariFinal && <TableCell className="text-muted">{item.lokasi || "—"}</TableCell>}
+                    {!dariFinal && <TableCell className="whitespace-nowrap text-muted">
                       {item.rack != null || item.area
                         ? `Rack ${item.rack ?? "—"} / ${item.area || "—"}`
                         : "—"}
-                    </TableCell>
+                    </TableCell>}
                     <TableCell className="whitespace-nowrap text-right">
                       <span className={item.stok <= 0 ? "font-bold text-destructive" : "font-bold text-brand-dark"}>
                         {angka(item.stok)}

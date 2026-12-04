@@ -34,7 +34,11 @@ export default async function MasterDataPage() {
             : "Kelola identitas, lokasi, dan status material dari sumber data gudang yang aktif."}
         </p>
       </div>
-      {finalLokal && <Alert variant="warning">{LOCAL_FINAL_READONLY_MESSAGE}</Alert>}
+      {finalLokal && (
+        <Alert variant="warning">
+          {LOCAL_FINAL_READONLY_MESSAGE} Kode material, rak, area, dan lokasi belum tersedia di sumber.
+        </Alert>
+      )}
       <MasterDataEditor
         segarkanOtomatis={finalLokal || (!isLocalMode() && sourceConfig.ok && sourceConfig.source === "sheets")}
         source={finalLokal ? "sheets" : sourceConfig.ok ? sourceConfig.source : null}

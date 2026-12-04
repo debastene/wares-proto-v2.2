@@ -47,6 +47,12 @@ function muat(
     getSheetByName(name: string) {
       if (!(name in grids)) return null;
       return {
+        getLastRow: () => grids[name].length,
+        getRange: (row: number, col: number, rows: number, columns: number) => ({
+          getValues: () => Array.from({ length: rows }, (_, y) =>
+            Array.from({ length: columns }, (_, x) => grids[name][row + y - 1]?.[col + x - 1] ?? "")
+          ),
+        }),
         getDataRange: () => ({
           getValues: () => grids[name],
           getDisplayValues: () => grids[name].map((row) => row.map((cell) => String(cell ?? ""))),
@@ -112,6 +118,26 @@ function gridOpPm(): Sheet {
 function panggil<T>(ctx: Record<string, (...args: unknown[]) => unknown>, fn: string): T {
   return JSON.parse(JSON.stringify(ctx[fn]())) as T;
 }
+
+test("grafik TRANSAKSI menampilkan tiga nol ketika jurnal tersedia dan belum terisi", () => {
+  type Data = { charts: Array<{ sheet: string; points: Array<{ label: string; values: number[] }> }> };
+  const header = ["Tanggal", "Sparepart", "Jenis (PESAN/MASUK/KELUAR)", "Jumlah"];
+  const ctx = muat({ TRANSAKSI: [[], [], [], header] });
+  const getPoints = (input: typeof ctx) =>
+    panggil<Data>(input, "getInventoryDashboardCharts_").charts.find((chart) => chart.sheet === "TRANSAKSI")?.points;
+  assert.deepEqual(getPoints(ctx), [
+    { label: "PESAN", values: [0] }, { label: "MASUK", values: [0] }, { label: "KELUAR", values: [0] },
+  ]);
+  const withRows = muat({ TRANSAKSI: [[], [], [], header,
+    ["2026-12-04", "Material A", "Masuk", 3],
+    ["2026-12-04", "Material A", "KELUAR", 0],
+    ["", "Material A", "PESAN", 2],
+  ] });
+  assert.deepEqual(getPoints(withRows), [
+    { label: "PESAN", values: [0] }, { label: "MASUK", values: [1] }, { label: "KELUAR", values: [0] },
+  ]);
+  assert.deepEqual(getPoints(muat({})), []);
+});
 
 function gridsSintetis(): Record<string, Sheet> {
   const tgl1 = new Date(2026, 8, 1); // 2026-09-01

@@ -17,4 +17,6 @@ export type MasterDataItem = {
   nama_barang: string;
   lokasi: string;
   status: StatusMaterial;
+  satuan?: string;
+  ecr?: string;
 };

@@ -100,6 +100,8 @@ function normalisasiMaterial(item: MasterDataItem, index: number): MasterDataIte
     nama_barang: String(nilai.nama_barang ?? nilai.namaBarang ?? nilai["NAMA BARANG"] ?? "").trim(),
     lokasi: String(nilai.lokasi ?? nilai.LOKASI ?? "").trim(),
     status: normalisasiStatus(nilai.status ?? nilai.STATUS),
+    satuan: String(nilai.satuan ?? "").trim(),
+    ecr: String(nilai.ecr ?? "").trim(),
   };
 }
 
@@ -363,6 +365,8 @@ export function MasterDataEditor({
             item.rack,
             item.area,
             item.lokasi,
+            item.satuan,
+            item.ecr,
           ]
             .join(" ")
             .toLocaleLowerCase("id-ID"),
@@ -783,6 +787,46 @@ export function MasterDataEditor({
             </Button>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (readOnly) {
+    return (
+      <div className="space-y-4">
+        {gagalMuat && <Alert variant="warning">{gagalMuat.pesan} Tabel menampilkan data terakhir.</Alert>}
+        <div className="card-surface flex flex-wrap items-end gap-3 p-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Label htmlFor="cari-master-final">Cari material</Label>
+            <Input id="cari-master-final" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nama, bagian, tipe atau ECR…" />
+          </div>
+          <Button type="button" variant="outline" onClick={() => void muatData(false)} disabled={menyegarkan}>
+            {menyegarkan ? <Loader2 className="animate-spin" /> : <RefreshCw />} Perbarui
+          </Button>
+          <p className="w-full text-xs text-muted" aria-live="polite">{hasil.length} dari {items.length} SKU</p>
+        </div>
+        {hasil.length ? (
+          <div className="card-surface overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {["Nama Barang", "Bagian", "Tipe Barang", "ECR", "Satuan"].map((label) => <TableHead key={label}>{label}</TableHead>)}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {hasil.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="min-w-48 font-medium">{item.nama_barang}</TableCell>
+                    <TableCell>{item.kategori}</TableCell>
+                    <TableCell>{item.klasifikasi}</TableCell>
+                    <TableCell>{item.ecr}</TableCell>
+                    <TableCell>{item.satuan}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        ) : <p className="card-surface p-5 text-sm text-muted">Tidak ada material yang cocok dengan pencarian.</p>}
       </div>
     );
   }

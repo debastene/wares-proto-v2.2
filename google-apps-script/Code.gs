@@ -3004,11 +3004,24 @@ function getInventoryDashboardCharts_() {
   add("DASHBOARD", "Komposisi status inventaris", "pie", "SKU", ["SKU"], summary.length
     ? ["Kritis", "Pesan sekarang", "Cukup"].map(function (label, index) { return point(label, [num(summary[0][index])]); }) : []);
 
-  add("TRANSAKSI", "Jumlah transaksi berdasarkan jenis", "bar", "baris", ["Transaksi"],
-    counts(read("TRANSAKSI", 5, 1, 4), function (row) {
+  var transaksi = read("TRANSAKSI", 4, 1, 4);
+  var jenisTransaksi = ["PESAN", "MASUK", "KELUAR"];
+  var transaksiSiap = transaksi.length > 0 &&
+    invStr_(transaksi[0][0]).toUpperCase() === "TANGGAL" &&
+    invStr_(transaksi[0][1]).toUpperCase() === "SPAREPART" &&
+    invStr_(transaksi[0][2]).toUpperCase().indexOf("JENIS") === 0 &&
+    invStr_(transaksi[0][3]).toUpperCase() === "JUMLAH";
+  var jumlahTransaksi = { PESAN: 0, MASUK: 0, KELUAR: 0 };
+  if (transaksiSiap) {
+    transaksi.slice(1).forEach(function (row) {
       var kind = invStr_(row[2]).toUpperCase();
-      return chartDate(row[0]) && invStr_(row[1]) && num(row[3]) > 0 && ["PESAN", "MASUK", "KELUAR"].indexOf(kind) >= 0 ? kind : "";
-    }));
+      if (chartDate(row[0]) && invStr_(row[1]) && num(row[3]) > 0 && jenisTransaksi.indexOf(kind) >= 0) {
+        jumlahTransaksi[kind]++;
+      }
+    });
+  }
+  add("TRANSAKSI", "Jumlah transaksi berdasarkan jenis", "bar", "baris", ["Transaksi"],
+    transaksiSiap ? jenisTransaksi.map(function (kind) { return point(kind, [jumlahTransaksi[kind]]); }) : []);
 
   var bom = read("BOM", 2, 1, 11);
   add("BOM", "Jumlah komponen per mesin", "bar", "komponen", ["Komponen"], [1, 5, 9].reduce(function (points, index) {

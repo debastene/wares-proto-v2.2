@@ -31,9 +31,10 @@ export type MasterDataItem = {
   status: MasterDataStatus;
   /** Kolom rumus dibaca untuk katalog stok, tetapi tidak pernah ditulis CRUD. */
   satuan?: string;
+  ecr?: string;
 };
 
-export type MasterDataInput = Omit<MasterDataItem, "id" | "no" | "satuan">;
+export type MasterDataInput = Omit<MasterDataItem, "id" | "no" | "satuan" | "ecr">;
 
 export type StockSnapshot = {
   items: StockItem[];

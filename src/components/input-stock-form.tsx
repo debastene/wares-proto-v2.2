@@ -785,7 +785,7 @@ export function InputStockForm({ actorId, readOnly = false }: { actorId: string;
               <Select value={pilihanKeterangan} onValueChange={setPilihanKeterangan}>
                 <SelectTrigger id="keterangan-masuk" disabled={memuatPilihan}>
                   <SelectValue
-                    placeholder={memuatPilihan ? "Memuat pilihan…" : "Pilih keterangan"}
+                    placeholder={memuatPilihan ? "Memuat pilihan…" : daftarKeterangan.length ? "Pilih keterangan" : "Belum ada keterangan dari jurnal"}
                   />
                 </SelectTrigger>
                 <SelectContent>

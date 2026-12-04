@@ -17,6 +17,7 @@ const refreshMs = 120_000;
 type Cell = string | number | boolean | Date;
 type Grids = Record<string, Cell[][]>;
 type Transaksi = { baris: number; tanggal: string; nama: string; jenis: string; jumlah: number; catatan: string };
+type PengeluaranRM = Pick<Transaksi, "baris" | "tanggal" | "nama" | "jumlah">;
 type ModelSnapshot = {
   dashboard: DashboardInventory;
   analysis: AnalisisDashboardInventori;
@@ -33,12 +34,13 @@ type Snapshot = ModelSnapshot & {
   stock: StockSnapshot;
   master: MasterDataItem[];
   transactions: Transaksi[];
+  historyRM: PengeluaranRM[];
   fetchedAt: number;
 };
 
 type SnapshotCache = { last?: Snapshot; loading?: Promise<Snapshot>; nextAttempt: number };
-const processCache = globalThis as typeof globalThis & { waresFinalModelCache?: SnapshotCache };
-const cache = processCache.waresFinalModelCache ??= { nextAttempt: 0 };
+const processCache = globalThis as typeof globalThis & { waresFinalModelCacheV3?: SnapshotCache };
+const cache = processCache.waresFinalModelCacheV3 ??= { nextAttempt: 0 };
 
 function rawValue(cell: ExcelCell): Cell {
   const value = cell.formula ? cell.result : cell.value;
@@ -160,16 +162,23 @@ async function fetchSnapshot(): Promise<Snapshot> {
     if (!textValue(date) || !textValue(name) || !["MASUK", "KELUAR", "PESAN"].includes(jenis) || typeof qty !== "number") return [];
     return [{ baris: index + 5, tanggal: textValue(date), nama: textValue(name), jenis, jumlah: qty, catatan: textValue(note) }];
   });
+  const historyRM = (grids["DATA_KELUAR (RM)"] ?? []).slice(1).flatMap(([date, name, , qty], index) => {
+    const tanggal = textValue(date);
+    const nama = textValue(name);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || !nama || typeof qty !== "number" || qty <= 0) return [];
+    return [{ baris: index + 2, tanggal, nama, jumlah: qty }];
+  }).sort((a, b) => b.tanggal.localeCompare(a.tanggal) || b.baris - a.baris);
   const master = dashboard.items.map((item): MasterDataItem => {
     const row = catalog.get(item.sparepart);
     return {
       id: String(item.no), no: item.no, material_number: "", nama_barang: item.sparepart,
       kategori: textValue(row?.[1]) || item.mesin, klasifikasi: textValue(row?.[2]),
+      ecr: textValue(row?.[3]) || item.ecr,
       satuan: textValue(row?.[4]) || item.satuan, rack: null, area: "", lokasi: "", status: "AKTIF",
     };
   });
   return {
-    ...model, fetchedAt, master, transactions,
+    ...model, fetchedAt, master, transactions, historyRM,
     stock: {
       items: dashboard.items.map((item, index) => ({
         kode_barang: null, nama_barang: item.sparepart, stok: item.stokFisik,
@@ -183,7 +192,7 @@ async function fetchSnapshot(): Promise<Snapshot> {
   };
 }
 
-const readSharedFinal = unstable_cache(fetchSnapshot, ["wares-final-workbook-export-v2"], { revalidate: 120 });
+const readSharedFinal = unstable_cache(fetchSnapshot, ["wares-final-workbook-export-v3"], { revalidate: 120 });
 
 export async function readLocalFinal() {
   const production = process.env.NODE_ENV === "production";
