@@ -27,6 +27,7 @@ Halaman inventori yang sedang terlihat membaca ulang secara berkala saat memakai
 |---|---|
 | `inv.dashboard` | `DASHBOARD` |
 | `inv.dashboard-analysis` | `ECONOMIC` dan `COMPARISON` (opsional) |
+| `inv.dashboard-charts` | 26 tab workbook `final`, termasuk tab tersembunyi |
 | `inv.rmhasil` | `RM_HASIL` |
 | `inv.demand` | `DATA_DEMAND (RM)` |
 | `inv.proyeksi` | `OP_STOK` |
@@ -38,6 +39,8 @@ Halaman inventori yang sedang terlihat membaca ulang secara berkala saat memakai
 Jika workbook memakai `OP_PM`, halaman Jadwal PM menampilkan kebutuhan sparepart untuk setiap interval review aktif. Susunan `PM_OVERHAUL` tetap menyediakan kalender dan rincian overhaul.
 
 Dashboard menampilkan analisis `ECONOMIC` dan `COMPARISON` kepada peran yang memiliki akses Biaya & Evaluasi. Tabel memakai tampilan angka dari workbook, termasuk rupiah, persentase, dan tanggal.
+
+Grafik Dashboard memakai rentang sesuai tata letak workbook `final`. Warehouse dan Admin melihat 26 tab, sedangkan Maintenance melihat grafik yang sesuai aksesnya. Tab transaksi kosong tampil tanpa angka. Verifikasi jumlah grafik dan 99 SKU setelah mengganti versi deployment Apps Script.
 
 ## Kontrak header (jangan diubah tulisannya)
 
