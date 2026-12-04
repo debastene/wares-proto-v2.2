@@ -43,7 +43,8 @@ const cache = processCache.waresFinalModelCache ??= { nextAttempt: 0 };
 function rawValue(cell: ExcelCell): Cell {
   const value = cell.formula ? cell.result : cell.value;
   if (value == null) return "";
-  if (value instanceof Date || typeof value !== "object") return value;
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value : "";
+  if (typeof value !== "object") return value;
   if ("error" in value) return value.error;
   return cell.text;
 }
@@ -182,19 +183,21 @@ async function fetchSnapshot(): Promise<Snapshot> {
   };
 }
 
-const readSharedFinal = unstable_cache(fetchSnapshot, ["wares-final-workbook-export-v1"], { revalidate: 120 });
+const readSharedFinal = unstable_cache(fetchSnapshot, ["wares-final-workbook-export-v2"], { revalidate: 120 });
 
 export async function readLocalFinal() {
-  if (process.env.NODE_ENV === "production") return readSharedFinal();
+  const production = process.env.NODE_ENV === "production";
   if (!cache.loading && Date.now() >= cache.nextAttempt) {
     cache.nextAttempt = Date.now() + 15_000;
-    cache.loading = fetchSnapshot().then((snapshot) => {
+    const load = production ? readSharedFinal : fetchSnapshot;
+    cache.loading = load().then((snapshot) => {
       cache.last = snapshot;
-      cache.nextAttempt = snapshot.fetchedAt + refreshMs;
+      cache.nextAttempt = Math.max(Date.now() + 10_000, snapshot.fetchedAt + refreshMs);
       return snapshot;
     }).finally(() => { cache.loading = undefined; });
     void cache.loading.catch((error: unknown) => console.error("Penyegaran workbook final gagal", error));
   }
+  if (production && cache.loading) return cache.loading;
   if (cache.last) return cache.last;
   if (cache.loading) return cache.loading;
   throw new Error("Workbook final belum termuat. Coba muat ulang sebentar lagi.");
