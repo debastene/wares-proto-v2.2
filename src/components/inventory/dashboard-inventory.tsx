@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, PackageCheck, ShoppingCart, Boxes } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,9 +14,11 @@ const STATUS_URUT: Record<string, number> = { Kritis: 0, "Pesan sekarang": 1, Cu
 export function DashboardInventoryView({
   data,
   sumber,
+  children,
 }: {
   data: DashboardInventory;
   sumber: SumberData;
+  children?: ReactNode;
 }) {
   const { ringkasan, perMesin, items } = data;
   const [mesin, setMesin] = useState<string>("SEMUA");
@@ -141,6 +143,8 @@ export function DashboardInventoryView({
           </CardContent>
         </Card>
       </div>
+
+      {children}
 
       {/* Tabel SKU */}
       <Card>

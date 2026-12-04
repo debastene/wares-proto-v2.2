@@ -57,6 +57,17 @@ export type DashboardInventory = {
   items: ItemDashboard[];
 };
 
+export type TabelAnalisisInventori = {
+  title: string;
+  columns: string[];
+  rows: string[][];
+};
+
+export type AnalisisDashboardInventori = {
+  economic: TabelAnalisisInventori[];
+  comparison: TabelAnalisisInventori[];
+};
+
 /** Satu baris per SKU kritis/essential pada sheet RM_HASIL (reliability → ROP/SS). */
 export type ItemRmHasil = {
   no: number;
@@ -236,6 +247,15 @@ export type PmOverhaul = {
   totalPerPeriode: PmTotalPerPeriode;
   items: PmItem[];
 };
+
+/** Kebutuhan PM per tanggal review pada workbook yang memakai OP_PM. */
+export type PmReview = {
+  periods: Pick<PmPeriode, "no" | "awal">[];
+  totalPerPeriode: Pick<PmTotalPerPeriode, "totalUnit">;
+  items: Pick<PmItem, "no" | "bagian" | "nama" | "perPeriode">[];
+};
+
+export type PmSchedule = PmOverhaul | PmReview;
 
 /** Status sumber data: menandai apakah angka berasal dari Excel/Sheets atau fixture. */
 export type SumberData = "sheets" | "fixture";

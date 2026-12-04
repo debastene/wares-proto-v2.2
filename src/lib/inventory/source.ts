@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   getInventoryDashboard,
+  getInventoryDashboardAnalysis,
   getInventoryDemand,
   getInventoryOpOrder,
   getInventoryOpRencana,
@@ -10,7 +11,6 @@ import {
   getInventoryProyeksi,
   getInventoryRmHasil,
   GoogleSheetsError,
-  isGoogleSheetsConfigured,
 } from "@/lib/google-sheets/client";
 
 import dashboardFixture from "./data/dashboard.json";
@@ -22,18 +22,19 @@ import polaFixture from "./data/pola.json";
 import proyeksiFixture from "./data/proyeksi.json";
 import rmHasilFixture from "./data/rm-hasil.json";
 import type {
+  AnalisisDashboardInventori,
   DashboardInventory,
   DataDemand,
   ItemRmHasil,
   OpOrder,
   OpRencana,
-  PmOverhaul,
+  PmSchedule,
   PolaItem,
   ProyeksiStok,
   SumberData,
 } from "./types";
 
-export type { DashboardInventory, DataDemand, OpOrder, OpRencana, PmOverhaul, ProyeksiStok } from "./types";
+export type { DashboardInventory, DataDemand, OpOrder, OpRencana, PmOverhaul, PmSchedule, ProyeksiStok } from "./types";
 
 /**
  * Sumber data inventory.
@@ -41,14 +42,11 @@ export type { DashboardInventory, DataDemand, OpOrder, OpRencana, PmOverhaul, Pr
  * Selama Google Sheet model belum di-deploy, website membaca fixture lokal yang
  * diekstrak dari workbook "WARES Reliability x Inventory Management.xlsx" — angka
  * nyata, cocok persis dengan Excel. Begitu Apps Script siap, cukup set
- * `INVENTORY_SOURCE=sheets` + `GOOGLE_SHEETS_API_URL/SECRET`; lapisan ini otomatis
- * beralih ke pembacaan live tanpa menyentuh halaman.
+ * `INVENTORY_SOURCE=sheets` untuk membaca data live. Adapter memilih endpoint
+ * khusus inventori bila disetel dan memakai endpoint utama untuk workbook gabungan.
  */
 function pakaiSheets(): boolean {
-  return (
-    process.env.INVENTORY_SOURCE?.trim().toLowerCase() === "sheets" &&
-    isGoogleSheetsConfigured()
-  );
+  return process.env.INVENTORY_SOURCE?.trim().toLowerCase() === "sheets";
 }
 
 export function sumberInventory(): SumberData {
@@ -58,6 +56,15 @@ export function sumberInventory(): SumberData {
 export async function ambilDashboardInventory(): Promise<DashboardInventory> {
   if (pakaiSheets()) return getInventoryDashboard();
   return dashboardFixture as DashboardInventory;
+}
+
+export async function ambilAnalisisDashboardAman(): Promise<AnalisisDashboardInventori | null> {
+  try {
+    return await getInventoryDashboardAnalysis();
+  } catch (error) {
+    console.error("Gagal memuat analisis inventori", error);
+    return null;
+  }
 }
 
 export async function ambilRmHasil(): Promise<{ items: ItemRmHasil[] }> {
@@ -81,9 +88,9 @@ export async function ambilOpRencana(): Promise<OpRencana> {
   return opRencanaFixture as OpRencana;
 }
 
-export async function ambilPmOverhaul(): Promise<PmOverhaul> {
+export async function ambilPmOverhaul(): Promise<PmSchedule> {
   if (pakaiSheets()) return getInventoryPm();
-  return pmOverhaulFixture as PmOverhaul;
+  return pmOverhaulFixture;
 }
 
 export async function ambilProyeksiStok(): Promise<ProyeksiStok> {

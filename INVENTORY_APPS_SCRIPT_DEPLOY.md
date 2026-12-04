@@ -1,79 +1,41 @@
-# Deploy modul Inventory (WARES v2) via Apps Script
+# Deploy workbook inventori WARES via Apps Script
 
-Modul inventory (Dashboard status, Detail SKU, Proyeksi stok) membaca **hasil model**
-dari workbook *WARES Reliability x Inventory Management* lewat Apps Script —
-**read-only**, website hanya mencerminkan angka yang dihitung rumus Excel.
+Dashboard, Detail SKU, Proyeksi Stok, Jadwal PM, Rencana Pesanan, dan Biaya membaca hasil model workbook. Tab, header, dan rumus sumber tetap digunakan. Konfigurasi `INVENTORY_SOURCE=fixture` menampilkan snapshot lokal.
 
-Selama langkah di bawah belum dilakukan, website otomatis memakai **fixture lokal**
-(angka nyata hasil ekstraksi Excel, sudah diverifikasi identik dengan output Apps
-Script). Badge **"Sumber"** di tiap halaman menandai mana yang sedang dipakai.
+## Workbook inventori terpisah
 
----
+1. Buka workbook inventori dan pilih **Extensions → Apps Script**. Salin `google-apps-script/Code.gs` dan manifest `google-apps-script/appsscript.json` dari commit yang akan dipakai oleh WARES.
+2. Di **Project Settings → Script Properties**, isi `WARES_INVENTORY_ONLY=1`, `WARES_INVENTORY_SPREADSHEET_ID` dengan ID workbook di antara `/d/` dan `/edit` pada URL Google Sheets, serta `WARES_API_SECRET` dengan secret acak minimal 32 karakter. Endpoint membuka workbook berdasarkan ID dan mode ini hanya menerima action `health` dan `inv.*`.
+3. Deploy sebagai **Web app** dan jalankan sebagai pemilik workbook. Endpoint harus dapat diakses oleh server WARES sesuai kebijakan Workspace dan menggunakan secret pada body POST. Jika script sudah punya deployment, terbitkan versi baru melalui **Deploy → Manage deployments**.
+4. Atur environment pada deployment pengujian WARES. Masukkan URL Web App yang berakhir dengan `/exec` dan secret yang sama.
 
-## Keputusan sebelum mulai
+   ```dotenv
+   INVENTORY_SOURCE=sheets
+   INVENTORY_SHEETS_API_URL=
+   INVENTORY_SHEETS_API_SECRET=
+   ```
 
-Apps Script membaca sheet dari **spreadsheet tempat skrip itu terpasang**. Pilih salah satu:
+5. Panggil `health` dengan POST ber-secret dan periksa `spreadsheetId` serta `inventoryOnly: true`. Verifikasi action di tabel berikut dan bandingkan hasilnya dengan workbook. Buka enam halaman inventori dan periksa badge **Google Sheets** sebelum mengaktifkan konfigurasi di produksi.
 
-- **Opsi A (disarankan, paling sederhana):** taruh ke-5 sheet model di **spreadsheet
-  WARES yang sama** dengan SPB/stok/KPI. Satu Web App URL melayani semuanya → cukup
-  pakai `GOOGLE_SHEETS_API_URL` yang sudah ada.
-- **Opsi B:** biarkan workbook reliability jadi spreadsheet terpisah dengan Web App
-  sendiri. Kalau ini yang dipilih, **beri tahu saya** — perlu env khusus
-  `INVENTORY_SHEETS_API_URL` + `INVENTORY_SHEETS_API_SECRET` (belum dibuat).
+Untuk workbook gabungan, isi `WARES_INVENTORY_SPREADSHEET_ID` dengan ID workbook gabungan dan biarkan `WARES_INVENTORY_ONLY` serta kedua variabel `INVENTORY_SHEETS_API_*` kosong. Dengan `INVENTORY_SOURCE=sheets`, inventori menggunakan `GOOGLE_SHEETS_API_URL` dan `GOOGLE_SHEETS_API_SECRET` yang sama dengan adapter operasional. Simpan semua secret di konfigurasi server.
 
-Langkah di bawah untuk **Opsi A**.
+## Kontrak action
 
----
+| Action | Tab sumber |
+|---|---|
+| `inv.dashboard` | `DASHBOARD` |
+| `inv.dashboard-analysis` | `ECONOMIC` dan `COMPARISON` (opsional) |
+| `inv.rmhasil` | `RM_HASIL` |
+| `inv.demand` | `DATA_DEMAND (RM)` |
+| `inv.proyeksi` | `OP_STOK` |
+| `inv.pola` | `DATA_SKU TERPAKAI` |
+| `inv.oporder` | `OP_ORDER` |
+| `inv.oprencana` | `OP_RENCANA` |
+| `inv.pm` | `PM_OVERHAUL` atau `OP_PM` |
 
-## Langkah
+Jika workbook memakai `OP_PM`, halaman Jadwal PM menampilkan kebutuhan sparepart untuk setiap interval review aktif. Susunan `PM_OVERHAUL` tetap menyediakan kalender dan rincian overhaul.
 
-1. **Siapkan sheet model** di spreadsheet target. Nama sheet **harus persis** (perhatikan spasi):
-   - `DASHBOARD`
-   - `RM_HASIL`
-   - `DATA_DEMAND (RM)`
-   - `OP_STOK`
-   - `DATA_SKU TERPAKAI`
-
-   Pertahankan tata letak & rumusnya. Parser mencari **header berdasarkan teksnya**,
-   jadi jangan mengubah tulisan header kunci (lihat "Kontrak header" di bawah).
-
-2. **Pasang Code.gs terbaru.** Di spreadsheet itu: **Extensions → Apps Script**, lalu
-   ganti isi `Code.gs` dengan `google-apps-script/Code.gs` dari repo (sudah memuat
-   action `inv.*`). **Deploy ulang** Web App (Deploy → Manage deployments → edit →
-   New version), atau buat deployment baru (Web app, *Execute as me*, *Who has access: Anyone*).
-
-3. **Script Property** `WARES_API_SECRET` harus terisi (secret yang sama dipakai website).
-
-4. **Env di Vercel (Production):**
-   - `GOOGLE_SHEETS_API_URL` = URL Web App di atas
-   - `GOOGLE_SHEETS_API_SECRET` = secret yang sama
-   - `INVENTORY_SOURCE=sheets`  ← saklar yang mengalihkan website dari fixture ke Sheets
-
-5. **Verifikasi** (salah satu):
-   - Buka `/dashboard` — badge "Sumber" berubah jadi **Google Sheets** dan angka tetap
-     99/2/24/73 (atau angka terbaru dari sheet).
-   - Atau panggil Web App:
-     ```bash
-     curl -s -X POST "<WEB_APP_URL>" -H "Content-Type: application/json" \
-       -d '{"secret":"<SECRET>","action":"inv.dashboard","payload":{}}'
-     ```
-     Harus mengembalikan `{"ok":true,"data":{"ringkasan":{...},"perMesin":[...],"items":[...]}}`.
-
----
-
-## Action yang ditambahkan
-
-| Action | Sumber sheet | Mengembalikan |
-|---|---|---|
-| `inv.dashboard` | DASHBOARD | `{ ringkasan, perMesin, items }` |
-| `inv.rmhasil` | RM_HASIL | `{ items }` |
-| `inv.proyeksi` | OP_STOK | `{ reviewDates, nilaiStok, jumlahKurang, series }` |
-| `inv.demand` | DATA_DEMAND (RM) | `{ minggu, items }` |
-| `inv.pola` | DATA_SKU TERPAKAI | `{ items }` |
-
-Semua read-only, tanpa `withLock_`, timeout 15 dtk di sisi website.
-
----
+Dashboard menampilkan analisis `ECONOMIC` dan `COMPARISON` kepada peran yang memiliki akses Biaya & Evaluasi. Tabel memakai tampilan angka dari workbook, termasuk rupiah, persentase, dan tanggal.
 
 ## Kontrak header (jangan diubah tulisannya)
 

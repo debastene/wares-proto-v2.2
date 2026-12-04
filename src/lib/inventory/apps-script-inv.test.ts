@@ -27,7 +27,11 @@ function pad(n: number) {
 
 type Sheet = unknown[][];
 
-function muat(grids: Record<string, Sheet>) {
+function muat(
+  grids: Record<string, Sheet>,
+  inventoryOnly = false,
+  spreadsheetId = inventoryOnly ? "workbook-inventori-tes" : ""
+) {
   const Utilities = {
     formatDate(date: Date, _tz: string, pattern: string) {
       const y = date.getFullYear();
@@ -36,20 +40,65 @@ function muat(grids: Record<string, Sheet>) {
       return pattern === "yyyy-MM" ? `${y}-${m}` : `${y}-${m}-${d}`;
     },
   };
-  const SpreadsheetApp = {
-    getActiveSpreadsheet() {
+  const workbook = {
+    getId: () => "workbook-inventori-tes",
+    getSheetByName(name: string) {
+      if (!(name in grids)) return null;
       return {
-        getSheetByName(name: string) {
-          if (!(name in grids)) return null;
-          return { getDataRange: () => ({ getValues: () => grids[name] }) };
-        },
+        getDataRange: () => ({
+          getValues: () => grids[name],
+          getDisplayValues: () => grids[name].map((row) => row.map((cell) => String(cell ?? ""))),
+        }),
       };
     },
   };
-  const ctx: Record<string, unknown> = { console, Utilities, SpreadsheetApp };
+  const SpreadsheetApp = {
+    getActiveSpreadsheet: () => inventoryOnly ? null : workbook,
+    openById(id: string) {
+      assert.equal(id, workbook.getId());
+      return workbook;
+    },
+  };
+  const PropertiesService = {
+    getScriptProperties: () => ({
+      getProperty(key: string) {
+        if (key === "WARES_API_SECRET") return "secret-tes";
+        if (key === "WARES_INVENTORY_ONLY") return inventoryOnly ? "1" : "";
+        if (key === "WARES_INVENTORY_SPREADSHEET_ID") return spreadsheetId;
+        return null;
+      },
+    }),
+  };
+  const ContentService = {
+    MimeType: { JSON: "json" },
+    createTextOutput: (text: string) => ({ setMimeType: () => text }),
+  };
+  const ctx: Record<string, unknown> = {
+    console: { error() {} }, Utilities, SpreadsheetApp, PropertiesService, ContentService,
+  };
   vm.createContext(ctx);
   new vm.Script(readFileSync(BERKAS, "utf8"), { filename: "Code.gs" }).runInContext(ctx);
   return ctx as Record<string, (...args: unknown[]) => unknown>;
+}
+
+function gridOpPm(): Sheet {
+  const review0 = new Date(2026, 0, 1);
+  const review1 = new Date(2026, 0, 8);
+  const review2 = new Date(2026, 0, 15);
+  return [
+    ["OP PM: Kebutuhan PM (Overhaul) untuk Order Plan"],
+    ["", "", "Review ke-", "", 0, 1, 2],
+    ["", "", "Tanggal review", "", review0, review1, review2],
+    ["", "", "Aktif (1/0)", "", 1, 1, 0],
+    ["Kebutuhan PM dalam Interval Review (tanggal review, tanggal review berikutnya)"],
+    ["No", "Bagian", "Nama sparepart", "", review0, review1, review2],
+    [1, "BAGGING", "Material A", "", 1, 0, 7],
+    [2, "JAHIT", "Material B", "", 2, 4, 9],
+    [],
+    ["Kebutuhan PM dalam Jendela (tanggal review, tanggal review + L + R)"],
+    ["No", "Bagian", "Nama sparepart", "", review0, review1, review2],
+    [1, "BAGGING", "Material A", "", 200, 201, 202],
+  ];
 }
 
 /**
@@ -352,4 +401,90 @@ test("inv.pm: config overhaul, periode (dibatasi yang aktif), total, & item", ()
   assert.equal(pm.items[0].overhaulPertama, "2027-01-01");
   assert.equal(pm.items[0].totalUnitTampilan, 75);
   assert.deepEqual(pm.items[0].perPeriode, [6, 0]);
+});
+
+test("inv.pm: OP_PM memakai interval aktif, termasuk review 0, tanpa menghitung tabel jendela", () => {
+  const hasil = panggil(muat({ OP_PM: gridOpPm() }), "getInventoryPm_");
+  assert.deepEqual(hasil, {
+    periods: [{ no: 0, awal: "2026-01-01" }, { no: 1, awal: "2026-01-08" }],
+    totalPerPeriode: { totalUnit: [3, 4] },
+    items: [
+      { no: 1, bagian: "BAGGING", nama: "Material A", perPeriode: [1, 0] },
+      { no: 2, bagian: "JAHIT", nama: "Material B", perPeriode: [2, 4] },
+    ],
+  });
+});
+
+test("inv.pm: tanggal aktif yang tidak valid dilaporkan sebagai kesalahan sheet", () => {
+  const grid = gridOpPm();
+  grid[2][4] = "";
+  const context = muat({ OP_PM: grid });
+  assert.throws(() => context.getInventoryPm_(), { code: "INVALID_SHEET" });
+});
+
+test("web app khusus inventori menerima pembacaan dan menolak action stok", () => {
+  const context = muat({ OP_PM: gridOpPm() }, true);
+  const request = (action: string, secret = "secret-tes") =>
+    JSON.parse(String(context.handleWebRequest_({ action, secret })));
+  const health = request("health");
+  assert.equal(health.data.spreadsheetId, "workbook-inventori-tes");
+  assert.equal(health.data.inventoryOnly, true);
+  assert.equal(request("inv.pm").ok, true);
+  assert.equal(request("incoming.record").error.code, "UNKNOWN_ACTION");
+  assert.equal(request("inv.pm", "secret-salah").error.code, "UNAUTHORIZED");
+});
+
+test("web app khusus inventori melaporkan konfigurasi ketika ID workbook kosong", () => {
+  const context = muat({ OP_PM: gridOpPm() }, true, "");
+  const result = JSON.parse(String(context.handleWebRequest_({ action: "health", secret: "secret-tes" })));
+  assert.equal(result.error.code, "NOT_CONFIGURED");
+});
+
+test("inv.dashboard-analysis mempertahankan format, urutan tabel, dan sel kosong dari workbook", () => {
+  const context = muat({
+    ECONOMIC: [
+      ["ECONOMIC ANALYSIS WARES: BCR"],
+      ["PARAMETER DAN ASUMSI"],
+      ["Suku bunga diskonto (r)", "10%", "Asumsi"],
+      [],
+      ["BENEFIT (Rp)"],
+      ["Komponen", "Periode data", "Per tahun", "5 Tahun"],
+      ["Penghematan Stockout Cost", "", "Rp20.000.000", "Rp100.000.000"],
+      ["COST (Rp)"],
+      ["Komponen", "Periode data", "Per tahun", "5 Tahun"],
+      ["Operational Cost", "", "Rp15.000.000", "Rp75.000.000"],
+      ["BCR", "", "1,33", "1,33"],
+    ],
+    COMPARISON: [
+      ["PARAMETER"],
+      ["Periode simulasi: dari", "1-Jan-26"],
+      [],
+      ["Komponen biaya", "EXISTING", "WARES", "Selisih (WARES - EXISTING)"],
+      ["Jumlah PO", "4", "5", "1"],
+      ["Biaya pesan", "Rp1.400.000", "Rp1.750.000", "Rp350.000"],
+      [],
+      [" SENSITIVITAS BIAYA KEKURANGAN (% harga per unit)"],
+      ["Biaya kekurangan (% harga)", "Total EXISTING", "Total WARES", "Selisih"],
+      ["25%", "Rp10.000.000", "Rp11.000.000", "Rp1.000.000"],
+    ],
+  });
+  const result = JSON.parse(String(context.handleWebRequest_({
+    action: "inv.dashboard-analysis", secret: "secret-tes",
+  })));
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.data.economic.map((table: { title: string }) => table.title),
+    ["Manfaat", "Biaya dan BCR", "Parameter dan asumsi"]);
+  assert.deepEqual(result.data.economic[0].rows, [
+    ["Penghematan Stockout Cost", "", "Rp20.000.000", "Rp100.000.000"],
+  ]);
+  assert.deepEqual(result.data.economic[1].rows.at(-1), ["BCR", "", "1,33", "1,33"]);
+  assert.equal(result.data.comparison[0].rows.length, 2);
+  assert.deepEqual(result.data.comparison[1].rows, [["Periode simulasi: dari", "1-Jan-26"]]);
+  assert.equal(result.data.comparison[2].rows[0][0], "25%");
+});
+
+test("inv.dashboard-analysis mengizinkan workbook tanpa tab analisis", () => {
+  const result = panggil(muat({}), "getInventoryDashboardAnalysis_");
+  assert.deepEqual(result, { economic: [], comparison: [] });
 });

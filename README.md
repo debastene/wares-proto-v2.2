@@ -13,7 +13,7 @@ Aplikasi mempunyai dua kelompok fungsi:
 
 Pencatatan permintaan saat ini **tidak memiliki alur persetujuan**. Kolom `requests.status` merupakan penanda legacy, bukan workflow approval.
 
-Implementasi masih memuat bagian lama dan baru. Definisi tiga peran sudah tersedia, tetapi pemeriksaan akses belum seragam. Halaman `/dashboard` juga memakai jalur integrasi tersendiri; lihat [Dashboard aktif dan kontrak integrasi](#dashboard-aktif-dan-kontrak-integrasi).
+Implementasi masih memuat bagian lama dan baru. Definisi tiga peran sudah tersedia, tetapi pemeriksaan akses belum seragam.
 
 ## Teknologi
 
@@ -71,9 +71,8 @@ Sumber identitas material, angka stok operasional, dan hasil model inventori dip
 | Identitas material | `MASTER_SOURCE=postgres` | `master_items` menjadi sumber utama; perubahan dimirror ke Sheets |
 | Stok operasional | `STOCK_SOURCE=sheets` | Baca/tulis stok melalui Apps Script dan jurnal Sheets |
 | Stok operasional | `STOCK_SOURCE=postgres` | Saldo dari `stock_ledger`; Sheets menerima mirror transaksi |
-| Hasil model inventori | `INVENTORY_SOURCE=sheets` **dan** URL/secret Sheets terisi | Baca hasil model lewat action `inv.*` |
-| Hasil model inventori | Kondisi selain di atas | Baca JSON fixture dari `src/lib/inventory/data/` |
-| Dashboard aktif | `GAS_WEBAPP_URL` | Jalur khusus `/api/wares-sync`; terpisah dari pemilih inventori |
+| Dashboard dan model inventori | `INVENTORY_SOURCE=sheets` | Baca hasil model lewat action `inv.*`, dengan endpoint khusus atau adapter utama |
+| Dashboard dan model inventori | `INVENTORY_SOURCE=fixture` atau kosong | Baca JSON fixture dari `src/lib/inventory/data/` |
 | Profil dan sebagian data demo | `NEXT_PUBLIC_WARES_LOCAL=1` | Profil sintetis, pengalih peran, serta beberapa endpoint baca fixture |
 
 `MASTER_SOURCE` wajib eksplisit: nilai kosong atau selain `sheets`/`postgres` dianggap salah konfigurasi. `STOCK_SOURCE` memilih Sheets secara default, kecuali nilainya `postgres`.
@@ -88,10 +87,8 @@ Browser
        │    ├─ profiles, requests, request_items
        │    ├─ master_items, bila MASTER_SOURCE=postgres
        │    └─ stock_ledger, bila STOCK_SOURCE=postgres
-       ├─ Adapter Google Sheets: GOOGLE_SHEETS_API_URL + SECRET
-       │    └─ Apps Script → jurnal, master, laporan, hasil model dan KPI
-       ├─ Fixture JSON: alternatif pembacaan hasil model inventori
-       └─ /api/wares-sync → GAS_WEBAPP_URL: integrasi dashboard aktif
+       ├─ Adapter utama Google Sheets → jurnal, master, laporan dan KPI
+       └─ Inventori → endpoint Apps Script khusus, adapter utama atau fixture JSON
 ```
 
 ### Struktur database
@@ -145,31 +142,13 @@ Pada Sheets, CRUD Master Data hanya menulis `A:H` dan `P`. Kolom `I:O` serta pos
 
 ## Dashboard aktif dan kontrak integrasi
 
-Halaman `/dashboard` saat ini memakai [`src/app/api/wares-sync/route.ts`](src/app/api/wares-sync/route.ts), yang meneruskan GET ke `GAS_WEBAPP_URL`. Halaman mengharapkan bentuk respons berikut; seluruh angka di bawah hanya ilustrasi bentuk data:
+Halaman `/dashboard` dan lima halaman perencanaan membaca sumber inventori yang sama. Dengan `INVENTORY_SOURCE=sheets`, server mengirim POST ber-secret ke action `inv.dashboard`. Respons yang dipakai berisi `{ ringkasan, perMesin, items }`. Jika integrasi gagal, dashboard menampilkan pesan kesalahan.
 
-```json
-{
-  "status": "success",
-  "data": {
-    "total_sku": 0,
-    "kritis": 0,
-    "pesan_sekarang": 0,
-    "cukup": 0,
-    "persentase_cukup": 0,
-    "nilai_pesanan": 0
-  }
-}
-```
+Untuk workbook model terpisah, isi `INVENTORY_SHEETS_API_URL` dan `INVENTORY_SHEETS_API_SECRET` bersama. Bila keduanya kosong, inventori memakai adapter utama untuk workbook gabungan. Lihat [panduan deployment inventori](INVENTORY_APPS_SCRIPT_DEPLOY.md).
 
-Jalur ini belum sama dengan adapter utama Apps Script:
+Dashboard menampilkan tabel `ECONOMIC` dan `COMPARISON` bila tersedia bagi peran dengan akses Biaya & Evaluasi.
 
-- `google-apps-script/Code.gs` yang disertakan memiliki `doGet()` untuk health check, dengan respons `{ "ok": true, "data": { ... } }`, bukan statistik dashboard di atas.
-- Action `inv.dashboard` tersedia melalui POST ber-secret dan menghasilkan `{ ringkasan, perMesin, items }`. Adapter serta komponen `DashboardInventoryView` tersedia, tetapi tidak dipakai oleh route `/dashboard` saat ini.
-- Karena itu, mengisi `GAS_WEBAPP_URL` dengan URL script bawaan saja tidak membuat kedua kontrak tersebut cocok. Diperlukan endpoint dengan kontrak yang sesuai atau perubahan integrasi pada kode.
-- Handler `/api/wares-sync` menyediakan GET/POST tetapi belum memeriksa sesi/peran sendiri. Middleware melewatkan validasi sesi untuk route `/api/`; proteksi layout halaman tidak otomatis melindungi handler ini.
-- Route dashboard saat ini hanya menampilkan error di console dan dapat tetap menampilkan indikator sinkronisasi ketika respons tidak sesuai.
-
-Komponen analitik pengeluaran/KPI lama masih ada pada `src/components/dashboard/`, tetapi tidak dirender oleh route dashboard aktif. `/api/kpi` tetap tersedia untuk admin; angka mentah dibaca dari tab `Dashboard KPI` dan diolah dengan definisi pada `src/lib/kpi/definitions.ts`.
+Komponen analitik pengeluaran lama masih ada pada `src/components/dashboard/`. Endpoint `/api/kpi` tetap tersedia untuk admin dan membaca tab `Dashboard KPI` dari workbook operasional.
 
 ## Menjalankan aplikasi dengan layanan sebenarnya
 
@@ -221,13 +200,13 @@ Untuk membaca seluruh modul inventori secara live, siapkan delapan tab model pad
 | `DATA_SKU TERPAKAI` | `inv.pola` |
 | `OP_ORDER` | `inv.oporder` |
 | `OP_RENCANA` | `inv.oprencana` |
-| `PM_OVERHAUL` | `inv.pm` |
+| `PM_OVERHAUL` atau `OP_PM` | `inv.pm` |
 
-Action inventori membaca hasil sel/model dan tidak menghitung ulang seluruh model di website. Parser bergantung pada teks header workbook. Adapter inventori yang ada memakai URL/secret integrasi utama; belum ada adapter terpisah untuk `INVENTORY_SHEETS_API_URL`.
+Action inventori membaca hasil sel/model. Parser bergantung pada teks header workbook. Untuk memasang model di workbook terpisah, ikuti [panduan deployment inventori](INVENTORY_APPS_SCRIPT_DEPLOY.md).
 
 ### 4. Isi environment
 
-Salin [`.env.local.example`](.env.local.example) menjadi `.env.local`. Template tersebut belum memuat semua flag modul baru; contoh lengkap untuk kebutuhan yang didokumentasikan di sini:
+Salin [`.env.local.example`](.env.local.example) menjadi `.env.local`.
 
 ```dotenv
 # Login dan database aplikasi
@@ -250,8 +229,9 @@ STOCK_SOURCE=sheets
 # Fixture lokal; ganti menjadi sheets setelah tab/model/integrasi siap
 INVENTORY_SOURCE=fixture
 
-# Endpoint khusus dashboard aktif; lihat kontrak integrasi di atas
-GAS_WEBAPP_URL=
+# Isi keduanya untuk workbook model inventori terpisah
+INVENTORY_SHEETS_API_URL=
+INVENTORY_SHEETS_API_SECRET=
 
 # 0 untuk penggunaan dengan autentikasi sebenarnya
 NEXT_PUBLIC_WARES_LOCAL=0
@@ -323,7 +303,7 @@ INVENTORY_SOURCE=fixture
 
 Mode ini menyediakan profil sintetis dari cookie `wares-peran`, pengalih peran, pembacaan hasil model JSON, serta fixture untuk beberapa endpoint seperti stok dan daftar Master Data. Default peran demo adalah Maintenance.
 
-Mode lokal **bukan simulasi seluruh operasi aplikasi**: transaksi tulis, riwayat, login/logout, dan dashboard khusus `GAS_WEBAPP_URL` masih mempunyai ketergantungan layanan sebenarnya. Jangan menilai keberhasilan CRUD dari tampilan fixture.
+Transaksi tulis, riwayat, dan login/logout tetap membutuhkan layanan aplikasi. Gunakan data fixture untuk memeriksa tampilan.
 
 Flag ini melewati autentikasi middleware dan `requireProfile`; kode tidak membatasi aktivasi flag berdasarkan `NODE_ENV`. Gunakan untuk review lokal dan pastikan `NEXT_PUBLIC_WARES_LOCAL` tidak bernilai `1` pada deployment yang seharusnya memakai login sebenarnya.
 
@@ -334,8 +314,7 @@ Isi variabel pada environment Production/Preview yang sesuai, lalu deploy ulang:
 - Supabase: `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 - Sumber operasional: `MASTER_SOURCE` dan `STOCK_SOURCE`, setelah penyiapan sumber terkait selesai.
 - Adapter Sheets/mirror: `GOOGLE_SHEETS_API_URL` dan `GOOGLE_SHEETS_API_SECRET`.
-- Model inventori: `INVENTORY_SOURCE=sheets` untuk data workbook live, atau fixture untuk snapshot lokal.
-- Dashboard aktif: `GAS_WEBAPP_URL` dengan kontrak respons yang sesuai.
+- Dashboard dan model inventori: `INVENTORY_SOURCE=sheets` untuk data live, dengan `INVENTORY_SHEETS_API_URL` dan `INVENTORY_SHEETS_API_SECRET` jika workbook-nya terpisah.
 - Autentikasi normal: `NEXT_PUBLIC_WARES_LOCAL=0` atau tidak diaktifkan.
 
 `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_*`, dan pengaman workbook backfill dipakai oleh skrip lokal; runtime web saat ini tidak memerlukan service-role key. Status deployment serta isi environment aktif harus diverifikasi di project Vercel yang digunakan.
@@ -420,4 +399,4 @@ Dokumen tambahan yang tersedia:
 - [Catatan keputusan historis](WARES_PROJECT_MEMORY.md).
 - [Laporan audit historis](WARES_AUDIT_REPORT.md).
 
-Sebagian dokumen pendukung masih merujuk baseline lama. Khusus panduan inventori, daftar lima tab dan petunjuk badge `/dashboard` belum mencerminkan seluruh delapan parser serta route dashboard aktif. Gunakan kode pada commit yang sedang ditinjau dan batasan di README ini ketika terdapat perbedaan.
+Sebagian dokumen pendukung masih merujuk baseline lama. Gunakan kode dan README pada commit yang sedang ditinjau untuk memastikan konfigurasi yang berlaku.

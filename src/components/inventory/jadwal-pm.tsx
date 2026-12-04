@@ -15,7 +15,7 @@ import { CalendarClock, RefreshCw } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { gayaTooltip, useLayarKecil, useWarnaGrafik } from "@/components/dashboard/warna-grafik";
-import type { PmOverhaul, SumberData } from "@/lib/inventory/types";
+import type { PmSchedule, SumberData } from "@/lib/inventory/types";
 import { cn, formatAngka, tanggalIndonesia } from "@/lib/utils";
 
 function bulanSingkat(iso: string) {
@@ -36,10 +36,12 @@ export function JadwalPmView({
   data,
   sumber,
 }: {
-  data: PmOverhaul;
+  data: PmSchedule;
   sumber: SumberData;
 }) {
-  const { config, periods, totalPerPeriode, items } = data;
+  const { periods, totalPerPeriode, items } = data;
+  const overhaul = "config" in data ? data : null;
+  const config = overhaul?.config;
   const warna = useWarnaGrafik();
   const kecil = useLayarKecil();
   const [idx, setIdx] = useState(0);
@@ -47,7 +49,13 @@ export function JadwalPmView({
   const kebutuhanPeriode = useMemo(
     () =>
       items
-        .map((it) => ({ nama: it.nama, bagian: it.bagian, satuan: it.satuan, qty: it.perPeriode[idx] ?? 0 }))
+        .map((it) => ({
+          no: it.no,
+          nama: it.nama,
+          bagian: it.bagian,
+          satuan: "satuan" in it && typeof it.satuan === "string" ? it.satuan : "",
+          qty: it.perPeriode[idx] ?? 0,
+        }))
         .filter((r) => r.qty > 0)
         .sort((a, b) => b.qty - a.qty),
     [items, idx]
@@ -57,10 +65,11 @@ export function JadwalPmView({
     () =>
       periods.map((p, i) => ({
         label: bulanSingkat(p.awal),
-        overhaul: totalPerPeriode.dariOverhaul[i] ?? 0,
-        penggantian: totalPerPeriode.dariPenggantian[i] ?? 0,
+        total: totalPerPeriode.totalUnit[i] ?? 0,
+        overhaul: overhaul?.totalPerPeriode.dariOverhaul[i] ?? 0,
+        penggantian: overhaul?.totalPerPeriode.dariPenggantian[i] ?? 0,
       })),
-    [periods, totalPerPeriode]
+    [periods, totalPerPeriode, overhaul]
   );
   const interval = kecil ? 2 : 0;
 
@@ -70,7 +79,9 @@ export function JadwalPmView({
         <div>
           <h1 className="text-2xl font-semibold text-ink">Jadwal PM &amp; Overhaul</h1>
           <p className="mt-1 text-sm text-muted">
-            Kalender overhaul per mesin dan kebutuhan sparepart per periode ({config.modeTampilan.toLowerCase()}).
+            {config
+              ? `Kalender overhaul per mesin dan kebutuhan sparepart per periode (${config.modeTampilan.toLowerCase()}).`
+              : "Kebutuhan sparepart PM pada setiap interval review aktif."}
           </p>
         </div>
         <span
@@ -86,7 +97,7 @@ export function JadwalPmView({
       </header>
 
       {/* Kalender overhaul per mesin */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      {config && <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-1">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Siklus overhaul</CardTitle>
@@ -132,7 +143,7 @@ export function JadwalPmView({
             </table>
           </CardContent>
         </Card>
-      </div>
+      </div>}
 
       {/* Kebutuhan sparepart per periode */}
       <Card>
@@ -152,9 +163,15 @@ export function JadwalPmView({
                 />
                 <YAxis tick={{ fontSize: 11, fill: warna.sumbu }} stroke={warna.sumbu} allowDecimals={false} />
                 <Tooltip {...gayaTooltip(warna)} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="overhaul" name="Dari overhaul" stackId="a" fill={warna.seri[0]} radius={[0, 0, 0, 0]} />
-                <Bar dataKey="penggantian" name="Penggantian tambahan" stackId="a" fill={warna.seri[1]} radius={[2, 2, 0, 0]} />
+                {overhaul ? (
+                  <>
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar dataKey="overhaul" name="Dari overhaul" stackId="a" fill={warna.seri[0]} radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="penggantian" name="Penggantian tambahan" stackId="a" fill={warna.seri[1]} radius={[2, 2, 0, 0]} />
+                  </>
+                ) : (
+                  <Bar dataKey="total" name="Kebutuhan PM" fill={warna.seri[0]} radius={[2, 2, 0, 0]} />
+                )}
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -169,13 +186,16 @@ export function JadwalPmView({
               Sparepart dibutuhkan pada periode ini ({kebutuhanPeriode.length})
             </CardTitle>
             <select
+              aria-label="Pilih periode kebutuhan PM"
               value={idx}
               onChange={(e) => setIdx(Number(e.target.value))}
               className="h-9 rounded-lg border border-border bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/40"
             >
               {periods.map((p, i) => (
                 <option key={p.no} value={i}>
-                  Periode {p.no} — {tanggalIndonesia(p.awal)} s/d {tanggalIndonesia(p.akhir)}
+                  {"akhir" in p && typeof p.akhir === "string"
+                    ? `Periode ${p.no} — ${tanggalIndonesia(p.awal)} s/d ${tanggalIndonesia(p.akhir)}`
+                    : `Review ${p.no} — ${tanggalIndonesia(p.awal)}`}
                 </option>
               ))}
             </select>
@@ -192,7 +212,7 @@ export function JadwalPmView({
             </thead>
             <tbody>
               {kebutuhanPeriode.map((r) => (
-                <tr key={r.nama} className="border-b border-border/50 last:border-0 hover:bg-bg/40">
+                <tr key={r.no} className="border-b border-border/50 last:border-0 hover:bg-bg/40">
                   <td className="px-4 py-2.5 font-medium text-ink">{r.nama}</td>
                   <td className="px-3 py-2.5 text-muted">{r.bagian}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums font-semibold">

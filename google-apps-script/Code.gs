@@ -170,8 +170,20 @@ function handleWebRequest_(request) {
     assertSecret_(request && request.secret);
     var action = String((request && request.action) || "");
     var payload = (request && request.payload) || {};
+    var inventoryOnly = PropertiesService.getScriptProperties().getProperty("WARES_INVENTORY_ONLY") === "1";
+
+    if (inventoryOnly && action !== "health" && action.indexOf("inv.") !== 0) {
+      throw apiError_("UNKNOWN_ACTION", "Deployment ini hanya melayani pembacaan inventori.");
+    }
 
     if (action === "health") {
+      if (inventoryOnly) {
+        var workbook = inventoryWorkbook_();
+        return json_({
+          ok: true,
+          data: { spreadsheetId: workbook.getId(), apiVersion: WARES.API_VERSION, inventoryOnly: true }
+        });
+      }
       return json_({ ok: true, data: integrationInfo_() });
     }
     if (action === "stock.get") {
@@ -233,6 +245,9 @@ function handleWebRequest_(request) {
     //     global lock karena hanya membaca; website hanya mencerminkan angka. ---
     if (action === "inv.dashboard") {
       return json_({ ok: true, data: getInventoryDashboard_() });
+    }
+    if (action === "inv.dashboard-analysis") {
+      return json_({ ok: true, data: getInventoryDashboardAnalysis_() });
     }
     if (action === "inv.rmhasil") {
       return json_({ ok: true, data: { items: getInventoryRmHasil_() } });
@@ -2831,12 +2846,74 @@ var INV_SHEETS = Object.freeze({
   TERPAKAI: "DATA_SKU TERPAKAI",
   OP_ORDER: "OP_ORDER",
   OP_RENCANA: "OP_RENCANA",
-  PM_OVERHAUL: "PM_OVERHAUL"
+  PM_OVERHAUL: "PM_OVERHAUL",
+  OP_PM: "OP_PM"
 });
 
-function invGrid_(name) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  return requireSheet_(ss, name).getDataRange().getValues();
+function inventoryWorkbook_() {
+  var properties = PropertiesService.getScriptProperties();
+  var id = String(properties.getProperty("WARES_INVENTORY_SPREADSHEET_ID") || "").trim();
+  if (id) return SpreadsheetApp.openById(id);
+
+  // A Web App can run without an active spreadsheet, even from a bound project.
+  var workbook = properties.getProperty("WARES_INVENTORY_ONLY") === "1"
+    ? null
+    : SpreadsheetApp.getActiveSpreadsheet();
+  if (!workbook) {
+    throw apiError_("NOT_CONFIGURED", "Isi WARES_INVENTORY_SPREADSHEET_ID pada Script Properties.");
+  }
+  return workbook;
+}
+
+function invGrid_(name, workbook) {
+  return requireSheet_(workbook || inventoryWorkbook_(), name).getDataRange().getValues();
+}
+
+function getInventoryDashboardAnalysis_() {
+  var spreadsheet = inventoryWorkbook_();
+  return {
+    economic: invDashboardTables_(spreadsheet.getSheetByName("ECONOMIC"), [
+      { marker: "BENEFIT (Rp)", title: "Manfaat", offset: 1 },
+      { marker: "COST (Rp)", title: "Biaya dan BCR", offset: 1 },
+      { marker: "PARAMETER DAN ASUMSI", title: "Parameter dan asumsi", columns: ["Parameter", "Nilai", "Keterangan"] }
+    ]),
+    comparison: invDashboardTables_(spreadsheet.getSheetByName("COMPARISON"), [
+      { marker: "Komponen biaya", title: "Biaya Existing vs WARES", offset: 0 },
+      { marker: "PARAMETER", title: "Parameter simulasi", columns: ["Parameter", "Nilai"] },
+      { marker: "SENSITIVITAS BIAYA KEKURANGAN", title: "Sensitivitas biaya kekurangan", offset: 1 },
+      { marker: "SENSITIVITAS SERVICE LEVEL", title: "Sensitivitas service level", offset: 1 },
+      { marker: "Biaya Investasi Awal", title: "Biaya investasi awal", offset: 2 },
+      { marker: "Penghematan Waktu Administrasi", title: "Penghematan waktu administrasi", offset: 1 },
+      { marker: "Penghematan Labor Cost", title: "Penghematan labor cost", offset: 1 }
+    ])
+  };
+}
+
+/** Baca tampilan sel agar format mata uang, tanggal, persentase, dan nilai kosong tetap utuh. */
+function invDashboardTables_(sheet, sections) {
+  if (!sheet) return [];
+  var grid = sheet.getDataRange().getDisplayValues();
+  var starts = sections.map(function (section) {
+    return invFindRow_(grid, function (row) { return invStr_(row[0]).indexOf(section.marker) === 0; });
+  });
+  var tables = [];
+  sections.forEach(function (section, index) {
+    var start = starts[index];
+    if (start < 0) return;
+    var end = starts.reduce(function (limit, other) {
+      return other > start ? Math.min(limit, other) : limit;
+    }, grid.length);
+    var headerIndex = start + (section.offset || 0);
+    var columns = section.columns || (grid[headerIndex] || []).slice();
+    while (columns.length && !columns[columns.length - 1]) columns.pop();
+    var rows = grid.slice(headerIndex + 1, end).filter(function (row) {
+      return row.slice(0, columns.length).some(function (value) { return value.trim() !== ""; });
+    }).map(function (row) {
+      return columns.map(function (_column, c) { return row[c] || ""; });
+    });
+    if (columns.length && rows.length) tables.push({ title: section.title, columns: columns, rows: rows });
+  });
+  return tables;
 }
 
 function invIsDate_(v) {
@@ -3253,7 +3330,9 @@ function getInventoryOpRencana_() {
 }
 
 function getInventoryPm_() {
-  var g = invGrid_(INV_SHEETS.PM_OVERHAUL);
+  var workbook = inventoryWorkbook_();
+  if (!workbook.getSheetByName(INV_SHEETS.PM_OVERHAUL)) return getInventoryPmReview_(workbook);
+  var g = invGrid_(INV_SHEETS.PM_OVERHAUL, workbook);
 
   // Konfigurasi (panel kanan).
   var overhaulPertama = [];
@@ -3350,4 +3429,45 @@ function getInventoryPm_() {
   }
 
   return { config: config, periods: periods, totalPerPeriode: totalPerPeriode, items: items };
+}
+
+/** OP_PM memuat empat tabel. Ambil hanya kebutuhan pada interval review aktif. */
+function getInventoryPmReview_(workbook) {
+  var grid = invGrid_(INV_SHEETS.OP_PM, workbook);
+  var reviewRow = grid[invFindRow_(grid, function (row) { return invRowHas_(row, "Review ke-"); })];
+  var dates = grid[invFindRow_(grid, function (row) { return invRowHas_(row, "Tanggal review"); })];
+  var active = grid[invFindRow_(grid, function (row) { return invRowHas_(row, "Aktif (1/0)"); })];
+  var section = invFindRow_(grid, function (row) { return invRowHasSub_(row, "Kebutuhan PM dalam Interval Review"); });
+  var header = invHeaderMap_(grid[section + 1] || []);
+  if (!reviewRow || !dates || !active || section < 0 || !("No" in header) ||
+      !("Bagian" in header) || !("Nama sparepart" in header)) {
+    throw apiError_("INVALID_SHEET", "Header interval review pada sheet OP_PM tidak lengkap.");
+  }
+
+  var columns = [];
+  var periods = [];
+  for (var c = header["Nama sparepart"] + 1; c < active.length; c++) {
+    if (invNum_(active[c]) !== 1) continue;
+    if (!Number.isInteger(reviewRow[c]) || reviewRow[c] < 0 || !invIsDate_(dates[c])) {
+      throw apiError_("INVALID_SHEET", "Nomor atau tanggal review aktif pada sheet OP_PM tidak valid.");
+    }
+    columns.push(c);
+    periods.push({ no: reviewRow[c], awal: invIso_(dates[c]) });
+  }
+
+  var totalUnit = columns.map(function () { return 0; });
+  var items = [];
+  for (var i = section + 2; i < grid.length; i++) {
+    var row = grid[i];
+    var no = row[header.No];
+    var nama = invStr_(row[header["Nama sparepart"]]);
+    if (!Number.isInteger(no) || no < 1 || !nama) break;
+    var perPeriode = columns.map(function (col, p) {
+      var qty = invNum_(row[col]);
+      totalUnit[p] += qty;
+      return qty;
+    });
+    items.push({ no: no, bagian: invStr_(row[header.Bagian]), nama: nama, perPeriode: perPeriode });
+  }
+  return { periods: periods, totalPerPeriode: { totalUnit: totalUnit }, items: items };
 }

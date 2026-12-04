@@ -143,6 +143,7 @@ export type OutgoingStatus = {
 
 type SheetsSuccess<T> = { ok: true; data: T };
 type SheetsFailure = { ok: false; error?: { code?: string; message?: string } };
+type SheetsEndpoint = { url: string; secret: string };
 
 export class GoogleSheetsError extends Error {
   readonly code: string;
@@ -154,7 +155,7 @@ export class GoogleSheetsError extends Error {
   }
 }
 
-function config() {
+function config(): SheetsEndpoint {
   const url = process.env.GOOGLE_SHEETS_API_URL?.trim();
   const secret = process.env.GOOGLE_SHEETS_API_SECRET?.trim();
   if (!url || !secret) {
@@ -174,8 +175,12 @@ export function isGoogleSheetsConfigured() {
   );
 }
 
-async function callSheets<T>(action: string, payload: unknown, timeoutMs = 30_000): Promise<T> {
-  const { url, secret } = config();
+async function callSheets<T>(
+  action: string,
+  payload: unknown,
+  timeoutMs = 30_000,
+  { url, secret }: SheetsEndpoint = config()
+): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -212,11 +217,17 @@ async function callSheets<T>(action: string, payload: unknown, timeoutMs = 30_00
     throw new GoogleSheetsError("INVALID_UPSTREAM_RESPONSE", "Respons Google Sheets bukan JSON yang valid.");
   }
 
+  if (!result || typeof result.ok !== "boolean") {
+    throw new GoogleSheetsError("INVALID_UPSTREAM_RESPONSE", "Format respons Google Sheets tidak sesuai.");
+  }
   if (!result.ok) {
     throw new GoogleSheetsError(
       result.error?.code || "SHEETS_ERROR",
       result.error?.message || "Google Sheets gagal memproses transaksi."
     );
+  }
+  if (result.data == null) {
+    throw new GoogleSheetsError("INVALID_UPSTREAM_RESPONSE", "Respons Google Sheets tidak memuat data.");
   }
   return result.data;
 }
@@ -323,44 +334,70 @@ export function getOutgoingStatus(requestId: string, syncToken?: string) {
  * ------------------------------------------------------------------ */
 
 import type {
+  AnalisisDashboardInventori,
   DashboardInventory,
   DataDemand,
   ItemRmHasil,
   OpOrder,
   OpRencana,
-  PmOverhaul,
+  PmSchedule,
   PolaItem,
   ProyeksiStok,
 } from "@/lib/inventory/types";
 
-export function getInventoryDashboard() {
-  return callSheets<DashboardInventory>("inv.dashboard", {}, 15_000);
+async function callInventory<T>(action: string): Promise<T> {
+  const url = process.env.INVENTORY_SHEETS_API_URL?.trim();
+  const secret = process.env.INVENTORY_SHEETS_API_SECRET?.trim();
+  if (!url && !secret) return callSheets<T>(action, {}, 15_000);
+  if (!url || !secret) {
+    throw new GoogleSheetsError(
+      "NOT_CONFIGURED",
+      "URL dan secret Apps Script inventori harus dikonfigurasi bersama."
+    );
+  }
+  return callSheets<T>(action, {}, 15_000, { url, secret });
+}
+
+export async function getInventoryDashboard() {
+  const data = await callInventory<DashboardInventory>("inv.dashboard");
+  if (!data.ringkasan || !Array.isArray(data.perMesin) || !Array.isArray(data.items)) {
+    throw new GoogleSheetsError("INVALID_UPSTREAM_RESPONSE", "Format respons dashboard inventori tidak sesuai.");
+  }
+  return data;
+}
+
+export async function getInventoryDashboardAnalysis() {
+  const data = await callInventory<AnalisisDashboardInventori>("inv.dashboard-analysis");
+  if (!Array.isArray(data.economic) || !Array.isArray(data.comparison)) {
+    throw new GoogleSheetsError("INVALID_UPSTREAM_RESPONSE", "Format respons analisis inventori tidak sesuai.");
+  }
+  return data;
 }
 
 export function getInventoryRmHasil() {
-  return callSheets<{ items: ItemRmHasil[] }>("inv.rmhasil", {}, 15_000);
+  return callInventory<{ items: ItemRmHasil[] }>("inv.rmhasil");
 }
 
 export function getInventoryProyeksi() {
-  return callSheets<ProyeksiStok>("inv.proyeksi", {}, 15_000);
+  return callInventory<ProyeksiStok>("inv.proyeksi");
 }
 
 export function getInventoryDemand() {
-  return callSheets<DataDemand>("inv.demand", {}, 15_000);
+  return callInventory<DataDemand>("inv.demand");
 }
 
 export function getInventoryPola() {
-  return callSheets<{ items: PolaItem[] }>("inv.pola", {}, 15_000);
+  return callInventory<{ items: PolaItem[] }>("inv.pola");
 }
 
 export function getInventoryOpOrder() {
-  return callSheets<OpOrder>("inv.oporder", {}, 15_000);
+  return callInventory<OpOrder>("inv.oporder");
 }
 
 export function getInventoryOpRencana() {
-  return callSheets<OpRencana>("inv.oprencana", {}, 15_000);
+  return callInventory<OpRencana>("inv.oprencana");
 }
 
 export function getInventoryPm() {
-  return callSheets<PmOverhaul>("inv.pm", {}, 15_000);
+  return callInventory<PmSchedule>("inv.pm");
 }
