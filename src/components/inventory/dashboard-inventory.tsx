@@ -14,10 +14,12 @@ const STATUS_URUT: Record<string, number> = { Kritis: 0, "Pesan sekarang": 1, Cu
 export function DashboardInventoryView({
   data,
   sumber,
+  grafik,
   children,
 }: {
   data: DashboardInventory;
   sumber: SumberData;
+  grafik?: ReactNode;
   children?: ReactNode;
 }) {
   const { ringkasan, perMesin, items } = data;
@@ -76,27 +78,29 @@ export function DashboardInventoryView({
           label="Total SKU"
           nilai={formatAngka(ringkasan.totalSku)}
           ikon={<Boxes className="h-5 w-5" />}
-          warna="text-ink"
+          aksen="border-t-[#247ecc] text-[#247ecc] dark:text-[#75b9f2]"
         />
         <KartuStat
           label="Kritis"
           nilai={formatAngka(ringkasan.kritis)}
           ikon={<AlertTriangle className="h-5 w-5" />}
-          warna="text-destructive"
+          aksen="border-t-[#d95a4b] text-[#b63e34] dark:text-[#f4887c]"
         />
         <KartuStat
           label="Pesan sekarang"
           nilai={formatAngka(ringkasan.pesanSekarang)}
           ikon={<ShoppingCart className="h-5 w-5" />}
-          warna="text-gold-ink"
+          aksen="border-t-[#d3a01d] text-gold-ink"
         />
         <KartuStat
           label="Cukup"
           nilai={`${formatAngka(ringkasan.cukup)} · ${formatAngka(ringkasan.persenCukup * 100, 1)}%`}
           ikon={<PackageCheck className="h-5 w-5" />}
-          warna="text-brand-dark"
+          aksen="border-t-[#2f9d79] text-brand-dark"
         />
       </div>
+
+      {grafik}
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Nilai pesanan */}
@@ -223,21 +227,21 @@ function KartuStat({
   label,
   nilai,
   ikon,
-  warna,
+  aksen,
 }: {
   label: string;
   nilai: string;
   ikon: React.ReactNode;
-  warna: string;
+  aksen: string;
 }) {
   return (
-    <Card>
+    <Card className={cn("border-t-[3px]", aksen)}>
       <CardContent className="flex items-center justify-between p-4">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
-          <p className={cn("mt-1 text-2xl font-bold", warna)}>{nilai}</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{nilai}</p>
         </div>
-        <span className={cn("shrink-0", warna)}>{ikon}</span>
+        <span className="shrink-0">{ikon}</span>
       </CardContent>
     </Card>
   );

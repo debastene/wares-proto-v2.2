@@ -337,6 +337,7 @@ import type {
   AnalisisDashboardInventori,
   DashboardInventory,
   DataDemand,
+  GrafikSheetFinal,
   ItemRmHasil,
   OpOrder,
   OpRencana,
@@ -345,17 +346,17 @@ import type {
   ProyeksiStok,
 } from "@/lib/inventory/types";
 
-async function callInventory<T>(action: string): Promise<T> {
+async function callInventory<T>(action: string, timeoutMs = 15_000): Promise<T> {
   const url = process.env.INVENTORY_SHEETS_API_URL?.trim();
   const secret = process.env.INVENTORY_SHEETS_API_SECRET?.trim();
-  if (!url && !secret) return callSheets<T>(action, {}, 15_000);
+  if (!url && !secret) return callSheets<T>(action, {}, timeoutMs);
   if (!url || !secret) {
     throw new GoogleSheetsError(
       "NOT_CONFIGURED",
       "URL dan secret Apps Script inventori harus dikonfigurasi bersama."
     );
   }
-  return callSheets<T>(action, {}, 15_000, { url, secret });
+  return callSheets<T>(action, {}, timeoutMs, { url, secret });
 }
 
 export async function getInventoryDashboard() {
@@ -372,6 +373,14 @@ export async function getInventoryDashboardAnalysis() {
     throw new GoogleSheetsError("INVALID_UPSTREAM_RESPONSE", "Format respons analisis inventori tidak sesuai.");
   }
   return data;
+}
+
+export async function getInventoryDashboardCharts() {
+  const data = await callInventory<{ charts: GrafikSheetFinal[] }>("inv.dashboard-charts", 25_000);
+  if (!Array.isArray(data.charts) || data.charts.length === 0) {
+    throw new GoogleSheetsError("INVALID_UPSTREAM_RESPONSE", "Format respons grafik inventori tidak sesuai.");
+  }
+  return data.charts;
 }
 
 export function getInventoryRmHasil() {

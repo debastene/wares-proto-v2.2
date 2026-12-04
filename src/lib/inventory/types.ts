@@ -259,3 +259,12 @@ export type PmSchedule = PmOverhaul | PmReview;
 
 /** Status sumber data: menandai apakah angka berasal dari Excel/Sheets atau fixture. */
 export type SumberData = "sheets" | "fixture";
+
+export type GrafikSheetFinal = {
+  sheet: string;
+  title: string;
+  type: "pie" | "bar" | "line";
+  unit: string;
+  series: string[];
+  points: Array<{ label: string; values: Array<number | null> }>;
+};

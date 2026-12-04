@@ -249,6 +249,9 @@ function handleWebRequest_(request) {
     if (action === "inv.dashboard-analysis") {
       return json_({ ok: true, data: getInventoryDashboardAnalysis_() });
     }
+    if (action === "inv.dashboard-charts") {
+      return json_({ ok: true, data: getInventoryDashboardCharts_() });
+    }
     if (action === "inv.rmhasil") {
       return json_({ ok: true, data: { items: getInventoryRmHasil_() } });
     }
@@ -2880,6 +2883,199 @@ function inventoryWorkbook_() {
 
 function invGrid_(name, workbook) {
   return requireSheet_(workbook || inventoryWorkbook_(), name).getDataRange().getValues();
+}
+
+function getInventoryDashboardCharts_() {
+  var workbook = inventoryWorkbook_();
+  var charts = [];
+
+  function add(sheet, title, type, unit, series, points) {
+    charts.push({ sheet: sheet, title: title, type: type, unit: unit, series: series, points: points });
+  }
+
+  function read(name, firstRow, firstColumn, lastColumn, lastRow) {
+    var sheet = workbook.getSheetByName(name);
+    if (!sheet) return [];
+    var end = lastRow || sheet.getLastRow();
+    return end < firstRow ? [] : sheet.getRange(firstRow, firstColumn, end - firstRow + 1, lastColumn - firstColumn + 1).getValues();
+  }
+
+  function point(label, values) {
+    return { label: label, values: values };
+  }
+
+  function counts(rows, labelAt) {
+    var grouped = Object.create(null);
+    rows.forEach(function (row) {
+      var label = labelAt(row);
+      if (label) grouped[label] = (grouped[label] || 0) + 1;
+    });
+    return Object.keys(grouped).sort(function (a, b) {
+      return grouped[b] - grouped[a] || a.localeCompare(b);
+    }).map(function (label) { return point(label, [grouped[label]]); });
+  }
+
+  function num(value) {
+    return typeof value === "number" && isFinite(value) ? value : null;
+  }
+
+  function chartDate(value) {
+    var date = invIso_(value);
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
+  }
+
+  function line(labels, rows, active) {
+    return labels.reduce(function (points, label, index) {
+      if (active && active[index] !== 1) return points;
+      var date = chartDate(label);
+      var values = rows.map(function (row) { return num(row[index]); });
+      if (date && values.some(function (value) { return value !== null; })) points.push(point(date, values));
+      return points;
+    }, []);
+  }
+
+  function selectedRows(rows, selections) {
+    return selections.reduce(function (points, selection) {
+      var row = rows[selection[0]];
+      if (!row) return points;
+      var values = row.map(num);
+      if (values.some(function (value) { return value !== null; })) points.push(point(selection[1], values));
+      return points;
+    }, []);
+  }
+
+  [["DATA_ALL SKU", "SKU historis per bagian"], ["DATA_SKU TERPAKAI", "SKU model per bagian"]].forEach(function (config) {
+    add(config[0], config[1], "pie", "SKU", ["SKU"],
+      counts(read(config[0], 2, 1, 2), function (row) { return invStr_(row[0]) && invStr_(row[1]); }));
+  });
+
+  ["PM_BAGGING", "PM_JAHIT", "PM_BAGCODING "].forEach(function (name) {
+    var points = read(name, 2, 1, 10).filter(function (row) {
+      return num(row[0]) !== null && invStr_(row[1]) && num(row[9]) > 0;
+    }).sort(function (a, b) { return a[9] - b[9]; }).slice(0, 10).map(function (row) {
+      return point(invStr_(row[1]), [row[9]]);
+    });
+    add(name, "Interval PM terpendek", "bar", "hari", ["Interval PM"], points);
+  });
+
+  add("PM_RECAP", "SKU dengan jadwal PM per bagian", "bar", "SKU", ["SKU"],
+    counts(read("PM_RECAP", 3, 2, 4), function (row) {
+      return num(row[0]) !== null && invStr_(row[2]) && invStr_(row[1]);
+    }));
+
+  var pmView = read("PM_VIEW", 10, 12, 411, 12);
+  add("PM_VIEW", "Kebutuhan PM per periode", "line", "unit campuran", ["Kebutuhan PM"],
+    pmView.length ? line(pmView[2], [pmView[0]]) : []);
+  var pmMesin = read("PM_MESIN", 11, 12, 411, 14);
+  add("PM_MESIN", "Kebutuhan overhaul dan penggantian tambahan", "line", "unit campuran", ["Overhaul", "Penggantian tambahan"],
+    pmMesin.length ? line(pmMesin[3], [pmMesin[0], pmMesin[1]]) : []);
+
+  add("RM_HASIL", "SKU menurut tingkat kekritisan", "pie", "SKU", ["SKU"],
+    counts(read("RM_HASIL", 2, 1, 4), function (row) { return invStr_(row[3]) && invStr_(row[2]); }));
+  var keluar = counts(read("DATA_KELUAR (RM)", 2, 1, 4), function (row) {
+    var date = chartDate(row[0]);
+    return date && invStr_(row[1]) && num(row[3]) > 0 ? date.slice(0, 7) : "";
+  }).sort(function (a, b) { return a.label.localeCompare(b.label); });
+  add("DATA_KELUAR (RM)", "Frekuensi pengeluaran RM per bulan", "line", "baris", ["Pengeluaran"], keluar);
+
+  var demand = read("DATA_DEMAND (RM)", 3, 1, 36);
+  var demandPoints = demand.length ? demand[0].reduce(function (points, week, index) {
+    if (index > 0 && num(week) !== null) {
+      var values = demand.slice(1).filter(function (row) { return invStr_(row[0]) && num(row[index]) > 0; });
+      points.push(point("Minggu " + week, [values.length]));
+    }
+    return points;
+  }, []) : [];
+  add("DATA_DEMAND (RM)", "SKU dengan permintaan setiap minggu", "line", "SKU", ["SKU dengan permintaan"], demandPoints);
+
+  add("OP_RENCANA", "Komponen biaya rencana", "bar", "Rp", ["Biaya"],
+    selectedRows(read("OP_RENCANA", 6, 18, 18, 8), [[0, "Pesan"], [2, "Simpan"]]));
+  var review = workbook.getSheetByName("OP_PM") ? getInventoryPmReview_(workbook) : null;
+  add("OP_PM", "Kebutuhan PM per tanggal review", "line", "unit campuran", ["Kebutuhan PM"],
+    review ? review.periods.map(function (period, index) {
+      return point(period.awal, [review.totalPerPeriode.totalUnit[index]]);
+    }) : []);
+  [["OP_ORDER", "Jumlah SKU yang akan dipesan", "SKU", 3], ["OP_STOK", "Nilai proyeksi stok", "Rp", 2]].forEach(function (config) {
+    var grid = read(config[0], 4, 5, 165, 7);
+    add(config[0], config[1], "line", config[2], [config[1]], grid.length ? line(grid[0], [grid[config[3]]], grid[1]) : []);
+  });
+
+  var summary = read("DASHBOARD", 5, 8, 10, 5);
+  add("DASHBOARD", "Komposisi status inventaris", "pie", "SKU", ["SKU"], summary.length
+    ? ["Kritis", "Pesan sekarang", "Cukup"].map(function (label, index) { return point(label, [num(summary[0][index])]); }) : []);
+
+  add("TRANSAKSI", "Jumlah transaksi berdasarkan jenis", "bar", "baris", ["Transaksi"],
+    counts(read("TRANSAKSI", 5, 1, 4), function (row) {
+      var kind = invStr_(row[2]).toUpperCase();
+      return chartDate(row[0]) && invStr_(row[1]) && num(row[3]) > 0 && ["PESAN", "MASUK", "KELUAR"].indexOf(kind) >= 0 ? kind : "";
+    }));
+
+  var bom = read("BOM", 2, 1, 11);
+  add("BOM", "Jumlah komponen per mesin", "bar", "komponen", ["Komponen"], [1, 5, 9].reduce(function (points, index) {
+    var label = bom.length && invStr_(bom[0][index]);
+    if (label) points.push(point(label, [bom.slice(1).filter(function (row) { return invStr_(row[index]); }).length]));
+    return points;
+  }, []));
+
+  add("sheet", "Kelengkapan referensi harga", "pie", "baris SKU", ["Baris SKU"],
+    counts(read("sheet", 3, 1, 5), function (row) {
+      return num(row[0]) !== null && invStr_(row[2]) && (num(row[4]) > 0 ? "Harga tercatat" : "Harga kosong");
+    }));
+
+  var costs = Object.create(null);
+  read("COST", 2, 1, 4).forEach(function (row) {
+    var group = invStr_(row[1]);
+    if (num(row[0]) !== null && group && invStr_(row[2]) && num(row[3]) > 0) {
+      var total = costs[group] || { value: 0, count: 0 };
+      total.value += row[3];
+      total.count += 1;
+      costs[group] = total;
+    }
+  });
+  add("COST", "Rata-rata harga sparepart per mesin", "bar", "Rp/unit", ["Harga rata-rata"],
+    Object.keys(costs).map(function (group) { return point(group, [costs[group].value / costs[group].count]); }));
+
+  var existing = Object.create(null);
+  read("EXISTING", 8, 1, 14).forEach(function (row) {
+    var group = invStr_(row[1]);
+    if (num(row[0]) === null || !group || !invStr_(row[2])) return;
+    var totals = existing[group] || [null, null];
+    [12, 13].forEach(function (column, index) {
+      if (num(row[column]) !== null) totals[index] = (totals[index] || 0) + row[column];
+    });
+    existing[group] = totals;
+  });
+  add("EXISTING", "Nilai barang masuk dan keluar tercatat", "bar", "Rp", ["Masuk", "Keluar"],
+    Object.keys(existing).map(function (group) { return point(group, existing[group]); }));
+
+  add("STOCKOUT", "Nilai kebutuhan yang tidak terpenuhi", "bar", "Rp", ["Existing", "WARES"],
+    selectedRows(read("STOCKOUT", 17, 2, 3, 17), [[0, "Nilai kekurangan"]]));
+  var service = read("SERVICE LEVEL", 4, 1, 39);
+  var servicePoints = service.length ? [14, 19, 24, 29, 34].reduce(function (points, index) {
+    var level = num(service[0][index]);
+    if (level === null) return points;
+    var rows = service.slice(2).filter(function (row) { return num(row[0]) !== null && num(row[index + 3]) !== null; });
+    if (rows.length) {
+      var shortage = rows.reduce(function (total, row) { return total + row[index + 3]; }, 0);
+      points.push(point(String(Math.round(level * 1000) / 10).replace(".", ",") + "%", [shortage]));
+    }
+    return points;
+  }, []) : [];
+  add("SERVICE LEVEL", "Kekurangan RM menurut target service level", "line", "unit campuran/tahun", ["Kekurangan RM"], servicePoints);
+
+  var compare = read("COMPARISON", 23, 1, 3, 28).reduce(function (points, row) {
+    if (num(row[0]) !== null && num(row[1]) !== null && num(row[2]) !== null) {
+      points.push(point(String(Math.round(row[0] * 1000) / 10).replace(".", ",") + "%", [row[1], row[2]]));
+    }
+    return points;
+  }, []);
+  add("COMPARISON", "Total biaya menurut asumsi biaya kekurangan", "line", "Rp", ["Existing", "WARES"], compare);
+  add("ECONOMIC", "Manfaat dan biaya tahunan WARES", "bar", "Rp/tahun", ["Nilai"],
+    selectedRows(read("ECONOMIC", 16, 3, 3, 23), [[0, "Manfaat"], [7, "Biaya"]]));
+  add("PERBANDINGAN", "Perbandingan biaya pesan dan simpan", "bar", "Rp", ["Existing", "WARES"],
+    selectedRows(read("PERBANDINGAN", 14, 2, 3, 17), [[0, "Biaya pesan"], [3, "Biaya simpan"]]));
+
+  return { charts: charts };
 }
 
 function getInventoryDashboardAnalysis_() {

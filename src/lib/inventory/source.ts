@@ -3,6 +3,7 @@ import "server-only";
 import {
   getInventoryDashboard,
   getInventoryDashboardAnalysis,
+  getInventoryDashboardCharts,
   getInventoryDemand,
   getInventoryOpOrder,
   getInventoryOpRencana,
@@ -25,6 +26,7 @@ import type {
   AnalisisDashboardInventori,
   DashboardInventory,
   DataDemand,
+  GrafikSheetFinal,
   ItemRmHasil,
   OpOrder,
   OpRencana,
@@ -63,6 +65,15 @@ export async function ambilAnalisisDashboardAman(): Promise<AnalisisDashboardInv
     return await getInventoryDashboardAnalysis();
   } catch (error) {
     console.error("Gagal memuat analisis inventori", error);
+    return null;
+  }
+}
+
+export async function ambilGrafikDashboardAman(): Promise<GrafikSheetFinal[] | null> {
+  try {
+    return await getInventoryDashboardCharts();
+  } catch (error) {
+    console.error("Gagal memuat grafik spreadsheet final", error);
     return null;
   }
 }
