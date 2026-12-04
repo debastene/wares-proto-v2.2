@@ -1,6 +1,7 @@
 import "server-only";
 
 import { isLocalFinalMode } from "@/lib/local-mode";
+import { readLocalFinal } from "@/lib/local/final-source";
 import {
   getInventoryDashboard,
   getInventoryDashboardAnalysis,
@@ -49,7 +50,7 @@ export type { DashboardInventory, DataDemand, OpOrder, OpRencana, PmOverhaul, Pm
  * khusus inventori bila disetel dan memakai endpoint utama untuk workbook gabungan.
  */
 function pakaiSheets(): boolean {
-  return process.env.INVENTORY_SOURCE?.trim().toLowerCase() === "sheets";
+  return isLocalFinalMode() || process.env.INVENTORY_SOURCE?.trim().toLowerCase() === "sheets";
 }
 
 export function sumberInventory(): SumberData {
@@ -57,12 +58,14 @@ export function sumberInventory(): SumberData {
 }
 
 export async function ambilDashboardInventory(): Promise<DashboardInventory> {
+  if (isLocalFinalMode()) return (await readLocalFinal()).dashboard;
   if (pakaiSheets()) return getInventoryDashboard();
   return dashboardFixture as DashboardInventory;
 }
 
 export async function ambilAnalisisDashboardAman(): Promise<AnalisisDashboardInventori | null> {
   try {
+    if (isLocalFinalMode()) return (await readLocalFinal()).analysis;
     return await getInventoryDashboardAnalysis();
   } catch (error) {
     console.error("Gagal memuat analisis inventori", error);
@@ -72,10 +75,7 @@ export async function ambilAnalisisDashboardAman(): Promise<AnalisisDashboardInv
 
 export async function ambilGrafikDashboardAman(): Promise<GrafikSheetFinal[] | null> {
   try {
-    if (isLocalFinalMode()) {
-      const { readLocalFinal } = await import("@/lib/local/final-source");
-      return (await readLocalFinal()).charts;
-    }
+    if (isLocalFinalMode()) return (await readLocalFinal()).charts;
     return await getInventoryDashboardCharts();
   } catch (error) {
     console.error("Gagal memuat grafik spreadsheet final", error);
@@ -84,37 +84,44 @@ export async function ambilGrafikDashboardAman(): Promise<GrafikSheetFinal[] | n
 }
 
 export async function ambilRmHasil(): Promise<{ items: ItemRmHasil[] }> {
+  if (isLocalFinalMode()) return { items: (await readLocalFinal()).rmHasil };
   if (pakaiSheets()) return getInventoryRmHasil();
   return rmHasilFixture as { items: ItemRmHasil[] };
 }
 
 /** Pola demand dari DATA_SKU TERPAKAI (relatif statis); ikut toggle sumber. */
 export async function ambilPolaDemand(): Promise<{ items: PolaItem[] }> {
+  if (isLocalFinalMode()) return { items: (await readLocalFinal()).pola };
   if (pakaiSheets()) return getInventoryPola();
   return polaFixture as { items: PolaItem[] };
 }
 
 export async function ambilOpOrder(): Promise<OpOrder> {
+  if (isLocalFinalMode()) return (await readLocalFinal()).order;
   if (pakaiSheets()) return getInventoryOpOrder();
   return opOrderFixture as OpOrder;
 }
 
 export async function ambilOpRencana(): Promise<OpRencana> {
+  if (isLocalFinalMode()) return (await readLocalFinal()).rencana;
   if (pakaiSheets()) return getInventoryOpRencana();
   return opRencanaFixture as OpRencana;
 }
 
 export async function ambilPmOverhaul(): Promise<PmSchedule> {
+  if (isLocalFinalMode()) return (await readLocalFinal()).pm;
   if (pakaiSheets()) return getInventoryPm();
   return pmOverhaulFixture;
 }
 
 export async function ambilProyeksiStok(): Promise<ProyeksiStok> {
+  if (isLocalFinalMode()) return (await readLocalFinal()).proyeksi;
   if (pakaiSheets()) return getInventoryProyeksi();
   return proyeksiFixture as ProyeksiStok;
 }
 
 export async function ambilDataDemand(): Promise<DataDemand> {
+  if (isLocalFinalMode()) return (await readLocalFinal()).demand;
   if (pakaiSheets()) return getInventoryDemand();
   return demandFixture as DataDemand;
 }

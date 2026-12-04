@@ -5,6 +5,9 @@ import { sumberInventory } from "@/lib/inventory/source";
 import { isLocalMode } from "@/lib/local-mode";
 import { peranDariProfile } from "@/lib/roles";
 
+export const maxDuration = 60;
+export const dynamic = "force-dynamic";
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const profile = await requireProfile();
 

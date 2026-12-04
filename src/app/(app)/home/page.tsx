@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { requireProfile } from "@/lib/auth";
+import { isLocalFinalMode } from "@/lib/local-mode";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Beranda — WARES" };
@@ -78,6 +79,7 @@ const MENU_PORTAL: MenuPortal[] = [
 
 export default async function HomePage() {
   const profile = await requireProfile();
+  const memakaiFinal = isLocalFinalMode();
   // Mekanik tetap melihat kartu fitur admin, tetapi ditandai terkunci — sama
   // seperti menu di top bar, supaya mereka tahu fitur itu ada dan siapa yang dihubungi.
   const menu = MENU_PORTAL.map((item) => ({
@@ -99,9 +101,16 @@ export default async function HomePage() {
             </p>
             <h1 className="mt-2 max-w-3xl">Selamat datang, {profile.nama_lengkap}</h1>
             <p className="mt-3 max-w-3xl text-sm leading-6 text-muted sm:text-base sm:leading-7">
-              WARES membantu pencatatan permintaan, pengeluaran, dan kedatangan material dalam satu
-              alur yang terhubung dengan data stok gudang.
+              {memakaiFinal
+                ? "Pantau inventaris, jadwal pemeliharaan, dan biaya dari spreadsheet final."
+                : "WARES membantu pencatatan permintaan, pengeluaran, dan kedatangan material dalam satu alur yang terhubung dengan data stok gudang."}
             </p>
+            {memakaiFinal && (
+              <Link className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-brand-dark" href="/dashboard">
+                Buka grafik spreadsheet final
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
           </div>
 
           {/* Hanya logo — teksnya dihapus, jadi alt kini memikul maknanya sendiri

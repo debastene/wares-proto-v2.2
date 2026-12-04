@@ -24,6 +24,7 @@ import { canonicalRackSelection } from "@/lib/racks/canonical";
 import { masterDataSchema } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET() {
   if (isLocalFinalMode()) {

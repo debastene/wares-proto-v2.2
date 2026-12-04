@@ -1,20 +1,35 @@
 import "server-only";
 
-import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createContext, Script } from "node:vm";
+import { Workbook, type Cell as ExcelCell } from "exceljs";
+import { unstable_cache } from "next/cache";
 
 import type { MasterDataItem, StockSnapshot } from "@/lib/google-sheets/client";
-import type { DashboardInventory, GrafikSheetFinal } from "@/lib/inventory/types";
+import type {
+  AnalisisDashboardInventori, DashboardInventory, DataDemand, GrafikSheetFinal, ItemRmHasil,
+  OpOrder, OpRencana, PmSchedule, PolaItem, ProyeksiStok,
+} from "@/lib/inventory/types";
 
 const workbookId = "1A1XrhoU3YEliRLcJzG3lLYd81usM4fydK7Wl4gBRwMc";
 const refreshMs = 120_000;
 type Cell = string | number | boolean | Date;
 type Grids = Record<string, Cell[][]>;
 type Transaksi = { baris: number; tanggal: string; nama: string; jenis: string; jumlah: number; catatan: string };
-type Snapshot = {
+type ModelSnapshot = {
+  dashboard: DashboardInventory;
+  analysis: AnalisisDashboardInventori;
   charts: GrafikSheetFinal[];
+  rmHasil: ItemRmHasil[];
+  pola: PolaItem[];
+  order: OpOrder;
+  rencana: OpRencana;
+  pm: PmSchedule;
+  proyeksi: ProyeksiStok;
+  demand: DataDemand;
+};
+type Snapshot = ModelSnapshot & {
   stock: StockSnapshot;
   master: MasterDataItem[];
   transactions: Transaksi[];
@@ -22,43 +37,62 @@ type Snapshot = {
 };
 
 type SnapshotCache = { last?: Snapshot; loading?: Promise<Snapshot>; nextAttempt: number };
-const processCache = globalThis as typeof globalThis & { waresLocalFinalCache?: SnapshotCache };
-const cache = processCache.waresLocalFinalCache ??= { nextAttempt: 0 };
+const processCache = globalThis as typeof globalThis & { waresFinalModelCache?: SnapshotCache };
+const cache = processCache.waresFinalModelCache ??= { nextAttempt: 0 };
 
-function readWorkbook(bytes: Buffer): Promise<Grids> {
-  return new Promise((resolve, reject) => {
-    const file = path.resolve("scripts/read-local-final.py");
-    const python = process.env.WARES_LOCAL_PYTHON?.trim() || "python";
-    const child = spawn(python, [file], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
-    const output: Buffer[] = [];
-    const errors: Buffer[] = [];
-    const timeout = setTimeout(() => child.kill(), 40_000);
-    child.stdout.on("data", (chunk: Buffer) => output.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => errors.push(chunk));
-    child.stdin.on("error", () => undefined);
-    child.on("error", (error) => {
-      clearTimeout(timeout);
-      reject(error);
+function rawValue(cell: ExcelCell): Cell {
+  const value = cell.formula ? cell.result : cell.value;
+  if (value == null) return "";
+  if (value instanceof Date || typeof value !== "object") return value;
+  if ("error" in value) return value.error;
+  return cell.text;
+}
+
+function displayValue(value: Cell, fmt: string | undefined): string {
+  if (typeof value !== "number") return textValue(value);
+  if (!fmt || fmt === "General") return String(value);
+  const first = fmt.split(";")[0];
+  const places = first.match(/\.([0#?]+)/)?.[1];
+  const percent = first.includes("%");
+  const options: Intl.NumberFormatOptions = {
+    maximumFractionDigits: places?.length ?? 0,
+    minimumFractionDigits: places?.replace(/[^0]/g, "").length ?? 0,
+    useGrouping: first.includes(","),
+    style: percent ? "percent" : "decimal",
+  };
+  return new Intl.NumberFormat("id-ID", options).format(value);
+}
+
+async function readWorkbook(bytes: ArrayBuffer) {
+  const excel = new Workbook();
+  await excel.xlsx.load(bytes);
+  const grids: Grids = {};
+  const display: Record<string, string[][]> = {};
+  excel.eachSheet((sheet) => {
+    const values: Cell[][] = [];
+    const formatted: string[][] = [];
+    const forAnalysis = sheet.name === "ECONOMIC" || sheet.name === "COMPARISON";
+    sheet.eachRow((row, rowNo) => {
+      const cells: Cell[] = [];
+      const labels: string[] = [];
+      row.eachCell((cell, columnNo) => {
+        const value = rawValue(cell);
+        if (value === "") return;
+        cells[columnNo - 1] = value;
+        if (forAnalysis) labels[columnNo - 1] = displayValue(value, cell.numFmt);
+      });
+      if (cells.length) values[rowNo - 1] = Array.from(cells, (value) => value ?? "");
+      if (labels.length) formatted[rowNo - 1] = Array.from(labels, (value) => value ?? "");
     });
-    child.on("close", (code) => {
-      clearTimeout(timeout);
-      if (code !== 0) {
-        reject(new Error("Pembaca XLSX final gagal: " + Buffer.concat(errors).toString("utf8").trim().slice(-400)));
-        return;
-      }
-      try {
-        const grids = JSON.parse(Buffer.concat(output).toString("utf8"), (_key, value) =>
-          value && typeof value === "object" && typeof value.date === "string"
-            ? new Date(value.date + "T12:00:00+07:00")
-            : value
-        ) as Grids;
-        resolve(grids);
-      } catch (error) {
-        reject(error);
-      }
-    });
-    child.stdin.end(bytes);
+    grids[sheet.name] = Array.from(values, (row) => row ?? []);
+    if (forAnalysis) display[sheet.name] = Array.from(formatted, (row) => row ?? []);
   });
+  return { grids, display };
+}
+
+function paddedDisplay(grid: string[][]) {
+  const width = grid.reduce((max, row) => Math.max(max, row.length), 0);
+  return grid.map((row) => Array.from({ length: width }, (_, index) => row[index] ?? ""));
 }
 
 function textValue(value?: Cell): string {
@@ -68,20 +102,23 @@ function textValue(value?: Cell): string {
 async function fetchSnapshot(): Promise<Snapshot> {
   const url = new URL(`https://docs.google.com/spreadsheets/d/${workbookId}/export`);
   url.searchParams.set("format", "xlsx");
-  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(90_000) });
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(55_000) });
   const type = response.headers.get("content-type") ?? "";
   if (!response.ok || !type.includes("spreadsheetml")) {
     await response.body?.cancel();
     throw new Error("Ekspor Google Sheets final belum dapat dibaca.");
   }
-  const grids = await readWorkbook(Buffer.from(await response.arrayBuffer()));
+  const { grids, display } = await readWorkbook(await response.arrayBuffer());
   const workbook = {
     getSheetByName(name: string) {
       const rows = grids[name];
       if (!rows) return null;
       return {
         getLastRow: () => rows.length,
-        getDataRange: () => ({ getValues: () => rows }),
+        getDataRange: () => ({
+          getValues: () => rows,
+          getDisplayValues: () => paddedDisplay(display[name] ?? rows.map((row) => row.map(textValue))),
+        }),
         getRange: (row: number, col: number, height: number, width: number) => ({
           getValues: () => Array.from({ length: height }, (_, y) =>
             Array.from({ length: width }, (_, x) => rows[row + y - 1]?.[col + x - 1] ?? "")
@@ -97,12 +134,18 @@ async function fetchSnapshot(): Promise<Snapshot> {
     PropertiesService: { getScriptProperties: () => project },
     Utilities: { formatDate: (date: Date) => dateFormat.format(date) },
   };
-  const script = await readFile(path.resolve("google-apps-script/Code.gs"), "utf8");
+  const script = await readFile(path.join(process.cwd(), "google-apps-script/Code.gs"), "utf8");
   const result = new Script(
-    script + "\nJSON.stringify({ dashboard: getInventoryDashboard_(), charts: getInventoryDashboardCharts_().charts });",
+    script + `\nJSON.stringify({
+      dashboard: getInventoryDashboard_(), analysis: getInventoryDashboardAnalysis_(),
+      charts: getInventoryDashboardCharts_().charts, rmHasil: getInventoryRmHasil_(),
+      pola: getInventoryPola_(), order: getInventoryOpOrder_(), rencana: getInventoryOpRencana_(),
+      pm: getInventoryPm_(), proyeksi: getInventoryProyeksi_(), demand: getInventoryDemand_()
+    });`,
     { filename: "Code.gs" }
   ).runInContext(createContext(context), { timeout: 8_000 }) as string;
-  const { dashboard, charts } = JSON.parse(result) as { dashboard: DashboardInventory; charts: GrafikSheetFinal[] };
+  const model = JSON.parse(result) as ModelSnapshot;
+  const { dashboard } = model;
   const catalog = new Map(
     (grids["DATA_SKU TERPAKAI"] ?? []).slice(1)
       .filter((row) => textValue(row[0]))
@@ -125,7 +168,7 @@ async function fetchSnapshot(): Promise<Snapshot> {
     };
   });
   return {
-    fetchedAt, charts, master, transactions,
+    ...model, fetchedAt, master, transactions,
     stock: {
       items: dashboard.items.map((item, index) => ({
         kode_barang: null, nama_barang: item.sparepart, stok: item.stokFisik,
@@ -139,7 +182,10 @@ async function fetchSnapshot(): Promise<Snapshot> {
   };
 }
 
+const readSharedFinal = unstable_cache(fetchSnapshot, ["wares-final-workbook-export-v1"], { revalidate: 120 });
+
 export async function readLocalFinal() {
+  if (process.env.NODE_ENV === "production") return readSharedFinal();
   if (!cache.loading && Date.now() >= cache.nextAttempt) {
     cache.nextAttempt = Date.now() + 15_000;
     cache.loading = fetchSnapshot().then((snapshot) => {

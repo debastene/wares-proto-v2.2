@@ -14,7 +14,9 @@ export function isLocalMode(): boolean {
 }
 
 export function isLocalFinalMode(): boolean {
-  return isLocalMode() && process.env.INVENTORY_SOURCE?.trim().toLowerCase() === "sheets";
+  return isLocalMode() && (
+    process.env.NODE_ENV === "production" || process.env.INVENTORY_SOURCE?.trim().toLowerCase() === "sheets"
+  );
 }
 
 export const LOCAL_FINAL_READONLY_MESSAGE =

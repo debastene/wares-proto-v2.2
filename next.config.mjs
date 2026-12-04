@@ -10,6 +10,9 @@ const nextConfig = {
   // Repo kerja berada di dalam folder yang juga memiliki lockfile. Tetapkan
   // root secara eksplisit agar build/lint tidak menebak parent workspace.
   outputFileTracingRoot: projectRoot,
+  outputFileTracingIncludes: {
+    "/**": ["./google-apps-script/Code.gs"],
+  },
   async headers() {
     return [
       {
