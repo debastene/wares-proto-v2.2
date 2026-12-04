@@ -136,7 +136,7 @@ export function TopBar({
             <div className="truncate text-sm font-semibold text-ink">{namaLengkap}</div>
             <div className="text-[11px] text-muted">{labelPeran}</div>
           </div>
-          {lokal ? <RoleSwitcher peran={peran} /> : null}
+          {lokal ? <div className="hidden sm:block"><RoleSwitcher peran={peran} /></div> : null}
           {/* Target sentuh 40px selama tombol hamburger masih tampil (< 2xl),
               dirampingkan jadi 36px di desktop tempat kursor lebih presisi. */}
           <ThemeToggle className="h-10 w-10 2xl:h-9 2xl:w-9" />
@@ -168,6 +168,7 @@ export function TopBar({
           <div className="mb-2 border-b border-border pb-3">
             <div className="text-sm font-semibold">{namaLengkap}</div>
             <div className="text-[11px] text-muted">{labelPeran}</div>
+            {lokal ? <div className="mt-2 sm:hidden"><RoleSwitcher peran={peran} /></div> : null}
           </div>
           <div className="flex flex-col gap-1">
             {nav.map((item) => {

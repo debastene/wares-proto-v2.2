@@ -40,6 +40,14 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
   const pie = data.type === "pie";
   const points = pie ? data.points.filter(({ values }) => (values[0] ?? 0) > 0) : data.points;
   const punyaData = points.some(({ values }) => values.some((value) => value !== null));
+  const warnaBagian = (label: string, index: number) => {
+    if (data.sheet === "DASHBOARD") {
+      if (label === "Kritis") return "#d95a4b";
+      if (label === "Pesan sekarang") return "#e1a625";
+      if (label === "Cukup") return "#2f9d79";
+    }
+    return warnaSeri[index % warnaSeri.length];
+  };
 
   return (
     <Card className="min-w-0">
@@ -63,7 +71,7 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
                       paddingAngle={points.length > 1 ? 2 : 0} stroke={warna.permukaan} isAnimationActive={false}
                     >
                       {points.map(({ label }, index) => (
-                        <Cell key={label} fill={warnaSeri[index % warnaSeri.length]} />
+                        <Cell key={label} fill={warnaBagian(label, index)} />
                       ))}
                     </Pie>
                     <Tooltip {...gayaTooltip(warna)} formatter={format} />
@@ -104,7 +112,7 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
                 {points.map(({ label, values }, index) => (
                   <li className="flex items-center justify-between gap-2" key={label}>
                     <span className="flex items-center gap-2 text-muted">
-                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: warnaSeri[index % warnaSeri.length] }} />
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: warnaBagian(label, index) }} />
                       {label}
                     </span>
                     <span className="font-semibold tabular-nums text-ink">{formatAngka(values[0] ?? 0)}</span>
@@ -160,7 +168,7 @@ export function GrafikSpreadsheetFinal({ grafik, modeLive }: {
               </button>
             ))}
           </div>
-          <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {tampil.map((data) => <Grafik key={data.sheet} data={data} warna={warna} />)}
           </div>
         </>

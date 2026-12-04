@@ -102,7 +102,7 @@ export function DashboardInventoryView({
 
       {grafik}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Nilai pesanan */}
         <Card className="lg:col-span-1">
           <CardHeader className="pb-2">
@@ -117,7 +117,7 @@ export function DashboardInventoryView({
         </Card>
 
         {/* Breakdown per mesin */}
-        <Card className="lg:col-span-2">
+        <Card className="min-w-0 lg:col-span-2">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Status per mesin</CardTitle>
           </CardHeader>
