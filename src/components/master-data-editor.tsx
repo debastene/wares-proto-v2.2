@@ -174,10 +174,12 @@ export function MasterDataEditor({
   source,
   sourceConfigReason,
   segarkanOtomatis = false,
+  readOnly = false,
 }: {
   source: MasterDataSource | null;
   sourceConfigReason?: "MISSING" | "INVALID";
   segarkanOtomatis?: boolean;
+  readOnly?: boolean;
 }) {
   const [items, setItems] = useState<MasterDataItem[]>([]);
   const [racks, setRacks] = useState<RackOption[]>([]);
@@ -601,6 +603,7 @@ export function MasterDataEditor({
 
   const rackTersedia = racks.length > 0;
   const penulisanTersedia =
+    !readOnly &&
     rackTersedia &&
     !gagalMuat &&
     (kondisiMaster === "siap" || (source === "sheets" && kondisiMaster === "kosong"));

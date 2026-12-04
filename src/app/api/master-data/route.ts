@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { requireApiAdmin } from "@/lib/api-admin";
-import { isLocalMode } from "@/lib/local-mode";
+import { isLocalFinalMode, isLocalMode } from "@/lib/local-mode";
+import { readLocalFinal } from "@/lib/local/final-source";
 import { localMasterItems } from "@/lib/local/fixtures";
 import { createMasterData } from "@/lib/google-sheets/client";
 import { sheetsErrorResponse } from "@/lib/google-sheets/http-error";
@@ -25,6 +26,17 @@ import { masterDataSchema } from "@/lib/schemas";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (isLocalFinalMode()) {
+    try {
+      const { master } = await readLocalFinal();
+      return NextResponse.json({
+        items: master, meta: { source: "sheets", count: master.length, sheetsMirrorConfigured: false },
+      }, { headers: { "Cache-Control": "no-store", "X-Wares-Master-Source": "sheets" } });
+    } catch (error) {
+      console.error("Gagal membaca daftar SKU final", error);
+      return NextResponse.json({ error: "Master Data dari spreadsheet final belum bisa dimuat." }, { status: 503 });
+    }
+  }
   // Mode lokal: Master Data 99 item dari fixture, tanpa Supabase/Apps Script.
   if (isLocalMode()) {
     return NextResponse.json(

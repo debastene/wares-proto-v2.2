@@ -8,6 +8,7 @@ import {
 } from "@/lib/google-sheets/client";
 import { invalidateMasterDataCache } from "@/lib/google-sheets/master-cache";
 import { invalidateStockCache } from "@/lib/google-sheets/stock-cache";
+import { isLocalFinalMode, localFinalReadOnlyResponse } from "@/lib/local-mode";
 import { CANONICAL_RACKS } from "@/lib/racks/canonical";
 import { getStockSource } from "@/lib/stock/source";
 import { createClient } from "@/lib/supabase/server";
@@ -42,6 +43,7 @@ const inputStockSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (isLocalFinalMode()) return localFinalReadOnlyResponse();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });

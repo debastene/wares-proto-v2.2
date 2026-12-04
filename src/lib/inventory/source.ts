@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isLocalFinalMode } from "@/lib/local-mode";
 import {
   getInventoryDashboard,
   getInventoryDashboardAnalysis,
@@ -71,6 +72,10 @@ export async function ambilAnalisisDashboardAman(): Promise<AnalisisDashboardInv
 
 export async function ambilGrafikDashboardAman(): Promise<GrafikSheetFinal[] | null> {
   try {
+    if (isLocalFinalMode()) {
+      const { readLocalFinal } = await import("@/lib/local/final-source");
+      return (await readLocalFinal()).charts;
+    }
     return await getInventoryDashboardCharts();
   } catch (error) {
     console.error("Gagal memuat grafik spreadsheet final", error);

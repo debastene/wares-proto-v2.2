@@ -13,5 +13,16 @@ export function isLocalMode(): boolean {
   return process.env.NEXT_PUBLIC_WARES_LOCAL === "1";
 }
 
+export function isLocalFinalMode(): boolean {
+  return isLocalMode() && process.env.INVENTORY_SOURCE?.trim().toLowerCase() === "sheets";
+}
+
+export const LOCAL_FINAL_READONLY_MESSAGE =
+  "Koneksi baca spreadsheet final tersedia. Penyimpanan WARES menunggu versi Apps Script dengan jurnal TRANSAKSI dan Master Data operasional.";
+
+export function localFinalReadOnlyResponse() {
+  return Response.json({ error: LOCAL_FINAL_READONLY_MESSAGE, code: "FINAL_READ_ONLY" }, { status: 503 });
+}
+
 /** Nama cookie peran untuk pengalih peran dev-only di mode lokal. */
 export const COOKIE_PERAN = "wares-peran";

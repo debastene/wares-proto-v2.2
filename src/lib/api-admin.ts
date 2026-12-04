@@ -2,8 +2,10 @@ import "server-only";
 import { NextResponse } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
+import { isLocalFinalMode, localFinalReadOnlyResponse } from "@/lib/local-mode";
 
 export async function requireApiAdmin() {
+  if (isLocalFinalMode()) return { ok: false as const, response: localFinalReadOnlyResponse() };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {

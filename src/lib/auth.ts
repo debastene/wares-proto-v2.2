@@ -2,7 +2,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { COOKIE_PERAN, isLocalMode } from "@/lib/local-mode";
+import { COOKIE_PERAN, isLocalFinalMode, isLocalMode } from "@/lib/local-mode";
 import { isPeran, peranDariProfile, type Peran } from "@/lib/roles";
 import { cobaUlangKueri } from "@/lib/supabase/retry";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +13,7 @@ import type { Profile } from "@/lib/types";
  * yang di-set pengalih peran dev-only; default maintenance.
  */
 async function profilLokal(): Promise<Profile> {
-  let peran: Peran = "maintenance";
+  let peran: Peran = isLocalFinalMode() ? "admin" : "maintenance";
   try {
     const nilai = (await cookies()).get(COOKIE_PERAN)?.value;
     if (isPeran(nilai)) peran = nilai;

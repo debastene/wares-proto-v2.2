@@ -153,7 +153,7 @@ function tanggalWibHariIni() {
   return `${nilai.year}-${nilai.month}-${nilai.day}`;
 }
 
-export function InputStockForm({ actorId }: { actorId: string }) {
+export function InputStockForm({ actorId, readOnly = false }: { actorId: string; readOnly?: boolean }) {
   const transactionIdRef = useRef<string | null>(null);
   const pendingTransactionRef = useRef<PendingTransaction | null>(null);
   const pollingRef = useRef(false);
@@ -359,6 +359,7 @@ export function InputStockForm({ actorId }: { actorId: string }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (readOnly) return;
     if (submissionInFlightRef.current || pollingRef.current) return;
     setError(null);
 
@@ -824,6 +825,7 @@ export function InputStockForm({ actorId }: { actorId: string }) {
           type="submit"
           size="lg"
           disabled={
+            readOnly ||
             memeriksaOperasiTersimpan ||
             transactionState.kind === "submitting" ||
             transactionState.kind === "checking" ||

@@ -5,12 +5,63 @@ import { RiwayatList } from "@/components/riwayat-list";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { requireProfile } from "@/lib/auth";
+import { isLocalFinalMode } from "@/lib/local-mode";
+import { readLocalFinal } from "@/lib/local/final-source";
 import { ambilDaftarRiwayat } from "@/lib/queries";
 
 export const metadata = { title: "Riwayat — WARES" };
 
 export default async function RiwayatPage() {
   const profile = await requireProfile();
+  if (isLocalFinalMode()) {
+    let transaksi: Awaited<ReturnType<typeof readLocalFinal>>["transactions"] = [];
+    let gagal = false;
+    if (profile.is_admin) {
+      try {
+        transaksi = (await readLocalFinal()).transactions.filter((row) => row.jenis === "KELUAR");
+      } catch {
+        gagal = true;
+      }
+    }
+
+    return (
+      <section className="space-y-5">
+        <h1>{profile.is_admin ? "Riwayat Permintaan" : "Riwayat Saya"}</h1>
+        {profile.is_admin ? (
+          <>
+            <p className="text-sm text-muted">Pengeluaran barang dari tab TRANSAKSI spreadsheet final.</p>
+            {gagal && <Alert variant="warning">Jurnal spreadsheet final belum bisa dimuat.</Alert>}
+            {!gagal && transaksi.length === 0 && <p className="card-surface p-6">Belum ada transaksi keluar.</p>}
+            {transaksi.length > 0 && (
+              <div className="card-surface overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-border">
+                      {["Tanggal", "Sparepart", "Jumlah", "Keterangan"].map((label) => (
+                        <th key={label} className="px-4 py-3 font-medium">{label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {transaksi.map((row) => (
+                      <tr className="border-b border-border last:border-0" key={row.baris}>
+                        <td className="whitespace-nowrap px-4 py-3">{row.tanggal}</td>
+                        <td className="px-4 py-3">{row.nama}</td>
+                        <td className="px-4 py-3 tabular-nums">{row.jumlah}</td>
+                        <td className="px-4 py-3">{row.catatan || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        ) : (
+          <Alert variant="warning">Riwayat per pengguna memerlukan akun WARES yang terhubung.</Alert>
+        )}
+      </section>
+    );
+  }
   const { items: daftar, errorPesan } = await ambilDaftarRiwayat();
 
   return (

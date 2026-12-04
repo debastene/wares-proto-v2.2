@@ -8,6 +8,7 @@ import {
   type OutgoingRequestInput,
 } from "@/lib/google-sheets/client";
 import { invalidateStockCache } from "@/lib/google-sheets/stock-cache";
+import { isLocalFinalMode, localFinalReadOnlyResponse } from "@/lib/local-mode";
 import { requestSchema } from "@/lib/schemas";
 import { getStockSource } from "@/lib/stock/source";
 import { createClient } from "@/lib/supabase/server";
@@ -22,6 +23,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  if (isLocalFinalMode()) return localFinalReadOnlyResponse();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {

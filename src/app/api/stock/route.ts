@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { GoogleSheetsError } from "@/lib/google-sheets/client";
-import { isLocalMode } from "@/lib/local-mode";
+import { isLocalFinalMode, isLocalMode } from "@/lib/local-mode";
+import { readLocalFinal } from "@/lib/local/final-source";
 import { localStockSnapshot } from "@/lib/local/fixtures";
 import { readStockSnapshot } from "@/lib/stock/source";
 import { createClient } from "@/lib/supabase/server";
@@ -9,6 +10,16 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (isLocalFinalMode()) {
+    try {
+      return NextResponse.json((await readLocalFinal()).stock, {
+        headers: { "Cache-Control": "no-store", "X-Wares-Stock-Source": "sheets" },
+      });
+    } catch (error) {
+      console.error("Gagal membaca stok final lokal", error);
+      return NextResponse.json({ error: "Stok spreadsheet final belum bisa dimuat." }, { status: 503 });
+    }
+  }
   // Mode lokal: snapshot 99 item dari fixture, tanpa Supabase/Apps Script.
   if (isLocalMode()) {
     return NextResponse.json(localStockSnapshot(), {

@@ -157,6 +157,7 @@ export function PreviewPanel({
   operasiDipulihkan,
   onKembali,
   onBuangPemulihan,
+  readOnly = false,
 }: {
   data: RequestValues;
   requestId?: string;
@@ -166,6 +167,7 @@ export function PreviewPanel({
   onKembali: () => void;
   /** Buang transaksi tertunda yang macet, bersihkan penyimpanan pemulihan, kembali ke form. */
   onBuangPemulihan?: () => void;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [dikonfirmasi, setDikonfirmasi] = useState(Boolean(operasiDipulihkan));
@@ -659,6 +661,7 @@ export function PreviewPanel({
             size="lg"
             onClick={handleSimpan}
             disabled={
+              readOnly ||
               !dikonfirmasi ||
               sedangMemproses ||
               databaseBermasalah ||

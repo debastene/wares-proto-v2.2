@@ -61,7 +61,11 @@ export type NilaiAwal = {
 
 type StockResponse = { items?: PilihanStok[]; error?: string };
 
-export function RequisitionForm({ profile, awal }: { profile: Profile; awal?: NilaiAwal }) {
+export function RequisitionForm({ profile, awal, readOnly = false }: {
+  profile: Profile;
+  awal?: NilaiAwal;
+  readOnly?: boolean;
+}) {
   const [dataPreview, setDataPreview] = useState<RequestValues | null>(null);
   const [operasiDipulihkan, setOperasiDipulihkan] =
     useState<PendingRequestRecovery | null>(null);
@@ -232,6 +236,7 @@ export function RequisitionForm({ profile, awal }: { profile: Profile; awal?: Ni
         requestId={awal?.requestId}
         tanggal={awal?.tanggal}
         actorId={profile.id}
+        readOnly={readOnly}
         operasiDipulihkan={operasiDipulihkan ?? undefined}
         onKembali={() => {
           setOperasiDipulihkan(null);
