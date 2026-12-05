@@ -6,7 +6,6 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/inventory/status-badge";
-import { Sparkline } from "@/components/inventory/sparkline";
 import type { DetailSkuRow, SumberData } from "@/lib/inventory/types";
 import { cn, formatAngka } from "@/lib/utils";
 
@@ -151,10 +150,12 @@ export function DetailSkuView({
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{r.demand35.length ? formatAngka(r.rataPerMinggu, 3) : "—"}</td>
                   <td className="px-4 py-2.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <a href="#pemakaian-rm" onClick={() => setSkuAktif(r.no)} className="rounded-md border border-border px-2 py-1.5 text-xs font-semibold text-brand-dark hover:underline" aria-label={`Lihat pemakaian mingguan ${r.sparepart}`}>Lihat per minggu</a>
-                      <Sparkline data={r.demand35} />
-                      <StatusBadge status={r.status} />
+                    <div className="space-y-2">
+                      <RingkasanMingguan jumlah={r.demand35} minggu={minggu} satuan={r.satuan} />
+                      <div className="flex flex-wrap items-center gap-2">
+                        {r.demand35.length > 0 && <a href="#pemakaian-rm" onClick={() => setSkuAktif(r.no)} className="rounded-md border border-border px-2 py-1.5 text-xs font-semibold text-brand-dark hover:underline" aria-label={`Lihat pemakaian mingguan ${r.sparepart}`}>Lihat per minggu</a>}
+                        <StatusBadge status={r.status} />
+                      </div>
                     </div>
                   </td>
                 </tr>
@@ -171,6 +172,25 @@ export function DetailSkuView({
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function RingkasanMingguan({ jumlah, minggu, satuan }: { jumlah: number[]; minggu: number[]; satuan: string }) {
+  if (!jumlah.length) return <span className="text-xs text-muted">Data mingguan belum tersedia</span>;
+
+  const terpakai = minggu.flatMap((nomor, index) => jumlah[index] ? [{ nomor, nilai: jumlah[index] }] : []);
+  if (!terpakai.length) return <span className="text-xs text-muted">0 {satuan} selama {jumlah.length} minggu</span>;
+
+  return (
+    <ul className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Minggu dengan pemakaian">
+      {terpakai.slice(0, 3).map(({ nomor, nilai }) => (
+        <li key={nomor} className="rounded-md border border-border bg-bg px-2 py-1 whitespace-nowrap">
+          <span className="text-muted">Minggu {nomor}</span>{" "}
+          <strong className="tabular-nums text-ink">{formatAngka(nilai, 2)} {satuan}</strong>
+        </li>
+      ))}
+      {terpakai.length > 3 && <li className="text-muted">+{terpakai.length - 3} minggu</li>}
+    </ul>
   );
 }
 
