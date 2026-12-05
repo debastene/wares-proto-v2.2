@@ -290,7 +290,7 @@ export function RequisitionForm({ profile, awal, readOnly = false }: {
             1. Jenis Pekerjaan <span className="text-destructive">*</span>
           </CardTitle>
           <CardDescription>
-            Pilih satu atau lebih. Pilihan ini juga menyaring daftar barang di bawah.
+            Pilih satu atau lebih kelompok mesin untuk menyaring daftar barang.
           </CardDescription>
         </CardHeader>
         <CardContent>

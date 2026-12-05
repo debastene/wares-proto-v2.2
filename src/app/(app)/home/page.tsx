@@ -3,6 +3,8 @@ import Link from "next/link";
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
+  CalendarClock,
   Database,
   FilePlus2,
   History,
@@ -73,7 +75,20 @@ const MENU_PORTAL: MenuPortal[] = [
     deskripsi: "Tinjau aktivitas pengeluaran material dan kebutuhan operasional gudang.",
     aksi: "Buka dashboard",
     icon: BarChart3,
-    adminOnly: true,
+  },
+  {
+    href: "/jadwal-pm",
+    judul: "Jadwal PM & Overhaul",
+    deskripsi: "Cari tanggal, mesin, dan SKU untuk melihat kebutuhan PM, estimasi RM, atau rencana pesanan.",
+    aksi: "Buka kalender pemakaian",
+    icon: CalendarClock,
+  },
+  {
+    href: "/panduan",
+    judul: "Panduan WARES",
+    deskripsi: "Lihat langkah untuk menelusuri jadwal, pemakaian, stok, dan permintaan.",
+    aksi: "Buka panduan",
+    icon: BookOpen,
   },
 ];
 

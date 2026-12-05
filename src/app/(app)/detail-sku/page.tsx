@@ -14,11 +14,12 @@ export const metadata = { title: "Detail SKU — WARES" };
 
 const kunci = (s: string) => s.trim().toUpperCase();
 
-export default async function DetailSkuPage() {
+export default async function DetailSkuPage({ searchParams }: { searchParams: Promise<{ sku?: string }> }) {
   await requireProfile();
+  const { sku } = await searchParams;
 
   let rows: DetailSkuRow[];
-  let minggu = 35;
+  let minggu: number[] = [];
   try {
     const [dash, rm, pola, demand] = await Promise.all([
       ambilDashboardInventory(),
@@ -26,7 +27,7 @@ export default async function DetailSkuPage() {
       ambilPolaDemand(),
       ambilDataDemand(),
     ]);
-    minggu = demand.minggu.length || 35;
+    minggu = demand.minggu;
 
     const petaRm = new Map(rm.items.map((r) => [kunci(r.namaBarang), r]));
     const petaPola = new Map(pola.items.map((p) => [kunci(p.nama), p]));
@@ -36,6 +37,8 @@ export default async function DetailSkuPage() {
       const k = kunci(it.sparepart);
       const r = petaRm.get(k);
       const p = petaPola.get(k);
+      const demand35 = petaDemand.get(k) ?? [];
+      const totalKeluar35 = demand35.reduce((total, qty) => total + qty, 0);
       return {
         no: it.no,
         sparepart: it.sparepart,
@@ -47,12 +50,12 @@ export default async function DetailSkuPage() {
         ropRekomendasi: r?.ropRekomendasi ?? 0,
         ssRekomendasi: r?.ssRekomendasi ?? 0,
         dasar: r?.dasar ?? "",
-        totalKeluar35: r?.totalKeluar35 ?? 0,
-        rataPerMinggu: r?.rataPerMinggu ?? 0,
+        totalKeluar35,
+        rataPerMinggu: demand35.length ? totalKeluar35 / demand35.length : 0,
         status: it.status,
         targetS: it.targetS,
         stokFisik: it.stokFisik,
-        demand35: petaDemand.get(k) ?? [],
+        demand35,
       };
     });
   } catch (error) {
@@ -65,5 +68,5 @@ export default async function DetailSkuPage() {
     );
   }
 
-  return <DetailSkuView rows={rows} sumber={sumberInventory()} minggu={minggu} />;
+  return <DetailSkuView rows={rows} sumber={sumberInventory()} minggu={minggu} awal={sku} />;
 }

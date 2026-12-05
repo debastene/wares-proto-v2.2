@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   BarChart3,
+  BookOpen,
   CalendarClock,
   ClipboardList,
   Database,
@@ -44,6 +45,7 @@ const BASE_NAV: NavItem[] = [
   { href: "/buat-permintaan", label: "Buat Permintaan", icon: FilePlus2 },
   { href: "/stok", label: "Informasi Stok", icon: PackageSearch },
   { href: "/riwayat", label: "Riwayat Saya", icon: History },
+  { href: "/panduan", label: "Panduan", icon: BookOpen },
 ];
 
 const ADMIN_NAV: NavItem[] = [

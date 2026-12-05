@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -10,16 +9,43 @@ import { gayaTooltip, useWarnaGrafik, type WarnaGrafik } from "@/components/dash
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { GrafikSheetFinal } from "@/lib/inventory/types";
-import { cn, formatAngka } from "@/lib/utils";
+import { formatAngka } from "@/lib/utils";
 
 const kelompok = [
-  { label: "Semua", sheets: [] },
-  { label: "SKU & stok", sheets: ["DASHBOARD", "DATA_SKU TERPAKAI", "DATA_ALL SKU", "OP_STOK", "TRANSAKSI", "BOM", "EXISTING"] },
-  { label: "Pemeliharaan", sheets: ["PM_BAGGING", "PM_JAHIT", "PM_BAGCODING ", "PM_RECAP", "PM_VIEW", "PM_MESIN", "OP_PM"] },
-  { label: "Demand & pesanan", sheets: ["DATA_KELUAR (RM)", "DATA_DEMAND (RM)", "RM_HASIL", "OP_RENCANA", "OP_ORDER"] },
-  { label: "Biaya & evaluasi", sheets: ["sheet", "COST", "STOCKOUT", "SERVICE LEVEL", "COMPARISON", "ECONOMIC", "PERBANDINGAN"] },
+  { id: "grafik-stok", label: "SKU & Stok", sheets: ["DASHBOARD", "OP_STOK", "TRANSAKSI", "DATA_SKU TERPAKAI", "DATA_ALL SKU", "BOM", "EXISTING"] },
+  { id: "grafik-pm", label: "Pemeliharaan Terjadwal", sheets: ["KALENDER_PM_RM", "PM_MESIN", "OP_PM", "PM_VIEW", "PM_RECAP", "PM_BAGGING", "PM_JAHIT", "PM_BAGCODING"] },
+  { id: "grafik-rm", label: "Kebutuhan RM & Pesanan", sheets: ["DATA_KELUAR (RM)", "DATA_DEMAND (RM)", "RM_HASIL", "OP_ORDER"] },
+  { id: "grafik-biaya", label: "Biaya & Evaluasi", sheets: ["ECONOMIC", "COMPARISON", "PERBANDINGAN", "OP_RENCANA", "COST", "sheet", "STOCKOUT", "SERVICE LEVEL"] },
 ];
-const urutanUtama = ["DASHBOARD", "OP_STOK", "OP_ORDER", "PM_MESIN", "ECONOMIC", "COMPARISON"];
+const interpretasi: Record<string, string> = {
+  KALENDER_PM_RM: "Garis PM menunjukkan jumlah jenis komponen yang dijadwalkan. Garis RM menghitung SKU dengan estimasi kebutuhan positif. Kedua garis dapat menghitung SKU yang sama.",
+  DASHBOARD: "Kritis berarti posisi stok diperkirakan kurang untuk kebutuhan selama lead time. Pesan sekarang berarti ada rekomendasi order pada tanggal review. Cukup berarti posisi persediaan mencapai target.",
+  OP_STOK: "Puncak menunjukkan periode ketika lebih banyak modal tertahan dalam proyeksi stok. Cek status SKU untuk mengetahui kecukupan tiap barang.",
+  TRANSAKSI: "Angka menghitung baris PESAN, MASUK, dan KELUAR yang tercatat di tab TRANSAKSI. Riwayat RM lama tersedia di grafik terpisah.",
+  "DATA_SKU TERPAKAI": "Komposisi SKU yang dikelola model saat ini. Bagian yang lebih besar punya lebih banyak jenis sparepart di katalog.",
+  "DATA_ALL SKU": "Komposisi katalog historis per bagian. Gunakan SKU model untuk melihat cakupan inventaris yang saat ini dikelola.",
+  BOM: "Batang lebih panjang menunjukkan daftar komponen mesin yang lebih banyak. Grafik menghitung jenis komponen dalam BOM.",
+  EXISTING: "Bandingkan nilai material masuk dan keluar yang tercatat. Selisih keduanya belum memperhitungkan saldo awal.",
+  PM_MESIN: "Puncak menandai periode dengan kebutuhan overhaul atau penggantian tambahan lebih tinggi. Lihat Jadwal PM untuk jumlah setiap komponen.",
+  OP_PM: "Puncak menandai interval review aktif dengan rencana penggunaan PM lebih tinggi. Total mencampur satuan, jadi gunakan kalender untuk memilih SKU.",
+  PM_VIEW: "Grafik menampilkan kebutuhan PM pada periode yang dipilih di spreadsheet. Satuan tiap komponen tersedia di kalender.",
+  PM_RECAP: "Nilai yang lebih tinggi menunjukkan lebih banyak jenis sparepart dengan jadwal PM pada kelompok mesin itu.",
+  PM_BAGGING: "Interval yang lebih pendek menandakan komponen Bagging lebih sering perlu dijadwalkan untuk perawatan.",
+  PM_JAHIT: "Interval yang lebih pendek menandakan komponen Mesin Jahit lebih sering perlu dijadwalkan untuk perawatan.",
+  PM_BAGCODING: "Interval menunjukkan jarak hari antar-PM untuk komponen Mesin Bagcoding yang tampil.",
+  "DATA_KELUAR (RM)": "Puncak menunjukkan bulan dengan lebih banyak catatan pengeluaran RM. Grafik menghitung catatan, sedangkan Detail SKU menunjukkan jumlah pemakaian.",
+  "DATA_DEMAND (RM)": "Setiap titik menunjukkan banyaknya jenis SKU yang dipakai pada minggu itu. Pilih SKU di Detail SKU untuk melihat kuantitasnya.",
+  RM_HASIL: "Kriteria Critical dan Essential membantu menentukan prioritas ketersediaan. Grafik menghitung jenis SKU per kriteria.",
+  OP_ORDER: "Nilai tinggi menandakan lebih banyak jenis sparepart direkomendasikan untuk dipesan pada tanggal review tersebut.",
+  ECONOMIC: "Bandingkan manfaat dan biaya tahunan menurut asumsi workbook. Nilai pada grafik adalah hasil model ekonomi.",
+  COMPARISON: "Bandingkan Existing dan WARES pada asumsi biaya kekurangan yang sama. Pilihan dengan biaya lebih rendah dapat berubah sesuai asumsi.",
+  PERBANDINGAN: "Bandingkan biaya pesan dan simpan antara metode Existing dan WARES pada dasar perhitungan di spreadsheet.",
+  OP_RENCANA: "Batang menunjukkan komponen biaya yang dibaca dari rencana persediaan. Gunakan Biaya & Evaluasi untuk menelusuri biaya per SKU.",
+  COST: "Rata-rata harga per mesin menunjukkan perbedaan nilai unit sparepart. Holding cost per SKU tersedia pada Biaya & Evaluasi.",
+  sheet: "Bagian tanpa referensi harga memperlihatkan data yang masih perlu dilengkapi sebelum harga dipakai untuk keputusan pembelian.",
+  STOCKOUT: "Nilai lebih rendah berarti estimasi biaya kebutuhan yang tidak terpenuhi lebih kecil dalam skenario yang dibandingkan.",
+  "SERVICE LEVEL": "Bandingkan estimasi kekurangan RM di tiap target service level sebelum menentukan target persediaan.",
+};
 const warnaSeri = ["#247ecc", "#e1a625", "#2f9d79", "#9666cd", "#de7157", "#168da0", "#7586a0"];
 const angkaSumbu = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 });
 
@@ -41,6 +67,7 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
   const points = pie ? data.points.filter(({ values }) => (values[0] ?? 0) > 0) : data.points;
   const punyaData = points.some(({ values }) => values.some((value) => value !== null));
   const transaksiKosong = data.sheet === "TRANSAKSI" && punyaData && points.every(({ values }) => values[0] === 0);
+  const kritis = data.sheet === "DASHBOARD" ? data.points.find(({ label }) => label === "Kritis")?.values[0] : undefined;
   const warnaBagian = (label: string, index: number) => {
     if (data.sheet === "DASHBOARD") {
       if (label === "Kritis") return "#d95a4b";
@@ -54,7 +81,7 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
     <Card className="min-w-0">
       <CardHeader className="gap-1 pb-3">
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-base font-semibold leading-snug text-ink">{data.title}</h3>
+          <h4 className="text-base font-semibold leading-snug text-ink">{data.title}</h4>
           <span className="shrink-0 text-xs text-muted">{data.unit}</span>
         </div>
         <p className="font-mono text-[11px] text-muted">{data.sheet.trim()}</p>
@@ -139,6 +166,11 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
             {data.sheet === "TRANSAKSI" ? "Data tab TRANSAKSI belum dapat dibaca." : "Belum ada angka yang bisa ditampilkan."}
           </p>
         )}
+        <p className="mt-3 rounded-lg bg-bg px-3 py-2 text-xs leading-relaxed text-muted">
+          <strong className="text-ink">Cara baca</strong>{" "}
+          {typeof kritis === "number" ? `${formatAngka(kritis)} SKU berstatus kritis. ` : ""}
+          {interpretasi[data.sheet.trim()] ?? "Bandingkan nilai antarperiode atau kategori. Arahkan penunjuk ke grafik untuk membaca nilai per titik."}
+        </p>
       </CardContent>
     </Card>
   );
@@ -148,42 +180,32 @@ export function GrafikSpreadsheetFinal({ grafik, modeLive }: {
   grafik: GrafikSheetFinal[] | null;
   modeLive: boolean;
 }) {
-  const [pilihan, setPilihan] = useState(kelompok[0].label);
   const warna = useWarnaGrafik();
-  const grup = kelompok.find(({ label }) => label === pilihan) ?? kelompok[0];
-  const rank = (sheet: string) => {
-    const index = urutanUtama.indexOf(sheet);
-    return index < 0 ? urutanUtama.length : index;
-  };
-  const tampil = (grafik ?? [])
-    .filter(({ sheet }) => grup.sheets.length === 0 || grup.sheets.includes(sheet))
-    .sort((a, b) => rank(a.sheet) - rank(b.sheet));
-  const filter = kelompok.filter(({ sheets }) => sheets.length === 0 || grafik?.some(({ sheet }) => sheets.includes(sheet)));
+  const perSheet = new Map((grafik ?? []).map((data) => [data.sheet.trim(), data]));
+  const sections = kelompok.map(({ id, label, sheets }) => ({ id, label, charts: sheets.flatMap((sheet) => perSheet.get(sheet) ?? []) })).filter(({ charts }) => charts.length > 0);
+  const terkelompok = new Set(kelompok.flatMap(({ sheets }) => sheets));
+  const lain = (grafik ?? []).filter(({ sheet }) => !terkelompok.has(sheet.trim()));
+  if (lain.length) sections.push({ id: "grafik-lain", label: "Grafik Lainnya", charts: lain });
 
   return (
     <section className="space-y-4" aria-labelledby="grafik-final">
       <div>
         <h2 className="text-xl font-semibold text-ink" id="grafik-final">Grafik spreadsheet final</h2>
-        {grafik && <p className="mt-1 text-sm text-muted">{tampil.length} dari {grafik.length} tab Google Sheets</p>}
+        {grafik && <p className="mt-1 text-sm text-muted">{grafik.length} dari {grafik.length} tab Google Sheets tersedia untuk peran ini.</p>}
       </div>
       {grafik ? (
         <>
-          <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface p-2" role="group" aria-label="Kelompok grafik">
-            {filter.map(({ label }) => (
-              <button
-                className={cn(
-                  "rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand",
-                  pilihan === label ? "bg-brand-light text-brand-dark" : "text-muted hover:bg-subtle hover:text-ink"
-                )}
-                type="button" key={label} onClick={() => setPilihan(label)} aria-pressed={pilihan === label}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {tampil.map((data) => <Grafik key={data.sheet} data={data} warna={warna} />)}
-          </div>
+          <nav aria-label="Kelompok grafik" className="flex flex-wrap gap-2 border-y border-border py-2">
+            {sections.map(({ id, label }) => <a key={id} href={`#${id}`} className="rounded-lg px-3 py-2 text-sm font-medium text-brand-dark hover:bg-brand-light">{label}</a>)}
+          </nav>
+          {sections.map(({ id, label, charts }) => (
+            <section key={id} id={id} aria-labelledby={`${id}-judul`} className="scroll-mt-20 space-y-3 border-b border-border pb-5 pt-3 last:border-b-0">
+              <h3 id={`${id}-judul`} className="text-lg font-semibold text-ink">{label}</h3>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {charts.map((data) => <Grafik key={data.sheet} data={data} warna={warna} />)}
+              </div>
+            </section>
+          ))}
         </>
       ) : (
         <Alert variant="warning">

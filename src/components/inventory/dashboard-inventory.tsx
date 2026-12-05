@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { AlertTriangle, PackageCheck, ShoppingCart, Boxes } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -154,6 +155,7 @@ export function DashboardInventoryView({
       <Card>
         <CardHeader className="gap-3 pb-3">
           <CardTitle className="text-base">Daftar SKU ({terfilter.length})</CardTitle>
+          <p className="text-sm text-muted">Pilih komponen untuk melihat pemakaian RM mingguan. Kebutuhan terjadwal per tanggal tersedia di <Link className="font-semibold text-brand-dark hover:underline" href="/jadwal-pm">Jadwal PM &amp; Overhaul</Link>.</p>
           <div className="flex flex-wrap gap-2">
             <Input
               placeholder="Cari sparepart…"
@@ -174,10 +176,8 @@ export function DashboardInventoryView({
             <thead>
               <tr className="border-y border-border bg-bg/50 text-left text-xs uppercase tracking-wide text-muted">
                 <th className="px-4 py-2.5 font-medium">Sparepart</th>
-                <th className="px-3 py-2.5 font-medium">Mesin</th>
                 <th className="px-3 py-2.5 text-right font-medium">Target S</th>
                 <th className="px-3 py-2.5 text-right font-medium">Stok fisik</th>
-                <th className="px-3 py-2.5 text-right font-medium">Posisi</th>
                 <th className="px-3 py-2.5 font-medium">Status</th>
                 <th className="px-3 py-2.5 text-right font-medium">Pesan</th>
                 <th className="px-4 py-2.5 font-medium">Perkiraan tiba</th>
@@ -192,11 +192,9 @@ export function DashboardInventoryView({
                     i.status === "Kritis" && "bg-destructive/[0.04]"
                   )}
                 >
-                  <td className="px-4 py-2.5 font-medium text-ink">{i.sparepart}</td>
-                  <td className="px-3 py-2.5 text-muted">{i.mesin}</td>
+                  <td className="px-4 py-2.5"><Link href={`/detail-sku?sku=${encodeURIComponent(i.sparepart)}`} className="font-semibold text-brand-dark hover:underline">{i.sparepart}</Link><span className="block text-xs text-muted">{i.mesin}</span></td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{formatAngka(i.targetS)}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{formatAngka(i.stokFisik)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{formatAngka(i.posisiPersediaan)}</td>
                   <td className="px-3 py-2.5"><StatusBadge status={i.status} /></td>
                   <td className="px-3 py-2.5 text-right tabular-nums font-semibold">
                     {i.jumlahPesan > 0 ? `${formatAngka(i.jumlahPesan)} ${i.satuan}` : "—"}
@@ -210,7 +208,7 @@ export function DashboardInventoryView({
               ))}
               {terfilter.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-sm text-muted">
+                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted">
                     Tidak ada SKU yang cocok dengan filter.
                   </td>
                 </tr>

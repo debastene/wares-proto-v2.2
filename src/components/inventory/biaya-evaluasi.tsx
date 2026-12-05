@@ -4,15 +4,17 @@ import { useMemo, useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import type { OpRencana, SumberData } from "@/lib/inventory/types";
+import type { BiayaSimpanSku, OpRencana, SumberData } from "@/lib/inventory/types";
 import { cn, formatAngka, formatRupiah, tanggalIndonesia } from "@/lib/utils";
 
 export function BiayaEvaluasiView({
   data,
   sumber,
+  biayaSimpan,
 }: {
   data: OpRencana;
   sumber: SumberData;
+  biayaSimpan?: BiayaSimpanSku[];
 }) {
   const { params, ringkasan, items } = data;
   const [cari, setCari] = useState("");
@@ -25,7 +27,6 @@ export function BiayaEvaluasiView({
       .map((it) => ({
         ...it,
         nilaiPesSku: it.dipesanTahunAcuan * it.harga,
-        nilaiStokSku: it.rataStok * it.harga,
         biayaSimpanSku: it.rataStok * it.biayaSimpanUnit,
       }))
       .filter((r) => (q === "" ? true : r.nama.toLowerCase().includes(q)))
@@ -53,6 +54,8 @@ export function BiayaEvaluasiView({
           Sumber: {sumber === "sheets" ? "Google Sheets" : "fixture (Excel)"}
         </span>
       </header>
+
+      {biayaSimpan !== undefined && <HoldingCost rows={biayaSimpan} totalSku={items.length} />}
 
       {/* Parameter kebijakan */}
       <Card>
@@ -93,7 +96,7 @@ export function BiayaEvaluasiView({
       {/* Tabel biaya per SKU */}
       <Card>
         <CardHeader className="gap-3 pb-3">
-          <CardTitle className="text-base">Biaya per SKU (urut biaya simpan tertinggi)</CardTitle>
+          <CardTitle className="text-base">Biaya pada periode evaluasi</CardTitle>
           <Input
             placeholder="Cari sparepart…"
             value={cari}
@@ -107,10 +110,7 @@ export function BiayaEvaluasiView({
               <tr className="border-y border-border bg-bg/50 text-left text-xs uppercase tracking-wide text-muted">
                 <th className="px-4 py-2.5 font-medium">Sparepart</th>
                 <th className="px-3 py-2.5 text-right font-medium">Harga/unit</th>
-                <th className="px-3 py-2.5 text-right font-medium">Dipesan {params.tahunAcuan}</th>
                 <th className="px-3 py-2.5 text-right font-medium">Nilai pesanan</th>
-                <th className="px-3 py-2.5 text-right font-medium">Rata stok</th>
-                <th className="px-3 py-2.5 text-right font-medium">Nilai stok</th>
                 <th className="px-4 py-2.5 text-right font-medium">Biaya simpan/thn</th>
               </tr>
             </thead>
@@ -122,10 +122,7 @@ export function BiayaEvaluasiView({
                     <div className="text-xs text-muted">{r.bagian}</div>
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{formatRupiah(r.harga)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{formatAngka(r.dipesanTahunAcuan)}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{formatRupiah(r.nilaiPesSku)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{formatAngka(r.rataStok, 1)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{formatRupiah(r.nilaiStokSku)}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums font-semibold">{formatRupiah(r.biayaSimpanSku)}</td>
                 </tr>
               ))}
@@ -135,6 +132,40 @@ export function BiayaEvaluasiView({
       </Card>
     </div>
   );
+}
+
+function HoldingCost({ rows, totalSku }: { rows: BiayaSimpanSku[]; totalSku: number }) {
+  const [cari, setCari] = useState("");
+  const biayaStok = (row: BiayaSimpanSku) => Math.max(row.stok, 0) * row.perUnit;
+  const acuan = rows.reduce((total, row) => total + row.acuan, 0);
+  const estimasi = rows.reduce((total, row) => total + biayaStok(row), 0);
+  const tampil = rows.filter((row) => `${row.nama} ${row.mesin}`.toLowerCase().includes(cari.trim().toLowerCase()))
+    .sort((a, b) => biayaStok(b) - biayaStok(a) || a.nama.localeCompare(b.nama));
+
+  return <section className="space-y-3" aria-labelledby="holding-cost">
+    <h2 id="holding-cost" className="text-lg font-semibold">Holding cost</h2>
+    <p className="text-sm text-muted">COST menyimpan biaya dan jumlah acuan per komponen. Estimasi tahunan mengikuti stok fisik dari DASHBOARD pada tanggal review. Cakupan {rows.length} dari {totalSku} SKU.</p>
+    {rows.length > 0 && <div className="grid gap-3 sm:grid-cols-2">
+      <KartuBiaya label="Total holding cost acuan (COST)" nilai={formatRupiah(acuan)} />
+      <KartuBiaya label="Estimasi tahunan untuk stok pada review" nilai={formatRupiah(estimasi)} sorot />
+    </div>}
+    <Card>
+      <CardHeader className="gap-3 pb-3"><CardTitle className="text-base">Holding cost per komponen</CardTitle><Input aria-label="Cari komponen holding cost" placeholder="Cari komponen atau mesin…" className="h-9 max-w-xs" value={cari} onChange={(e) => setCari(e.target.value)} /></CardHeader>
+      <CardContent className="overflow-x-auto p-0">
+        <table className="w-full min-w-[660px] text-sm">
+          <thead className="border-y border-border bg-bg/50 text-left text-xs text-muted"><tr><th className="px-4 py-2.5">Komponen</th><th className="px-3 py-2.5 text-right">Stok fisik</th><th className="px-3 py-2.5 text-right">Rp/unit/tahun</th><th className="px-3 py-2.5 text-right">Biaya acuan</th><th className="px-4 py-2.5 text-right">Estimasi Rp/tahun</th></tr></thead>
+          <tbody>
+            {tampil.map((row) => <tr key={`${row.mesin}-${row.nama}`} className="border-b border-border/60 last:border-0">
+              <td className="px-4 py-2"><span className="font-medium">{row.nama}</span><span className="block text-xs text-muted">{row.mesin}</span></td>
+              <td className="px-3 py-2 text-right tabular-nums">{formatAngka(row.stok, 2)} {row.satuan}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{formatRupiah(row.perUnit)}</td><td className="px-3 py-2 text-right tabular-nums">{formatRupiah(row.acuan)}</td><td className="px-4 py-2 text-right font-semibold tabular-nums">{formatRupiah(biayaStok(row))}</td>
+            </tr>)}
+            {tampil.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-muted">{rows.length ? "Tidak ada komponen yang cocok." : "Tab COST belum menyediakan data holding cost yang dapat dicocokkan."}</td></tr>}
+          </tbody>
+        </table>
+      </CardContent>
+    </Card>
+  </section>;
 }
 
 function Param({ label, nilai }: { label: string; nilai: string }) {

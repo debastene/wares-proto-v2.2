@@ -108,6 +108,14 @@ export async function ambilOpRencana(): Promise<OpRencana> {
   return opRencanaFixture as OpRencana;
 }
 
+export async function ambilBiayaSimpan() {
+  return isLocalFinalMode() ? (await readLocalFinal()).biayaSimpan : undefined;
+}
+
+export async function ambilKalenderPmRm() {
+  return isLocalFinalMode() ? (await readLocalFinal()).kalender : null;
+}
+
 export async function ambilPmOverhaul(): Promise<PmSchedule> {
   if (isLocalFinalMode()) return (await readLocalFinal()).pm;
   if (pakaiSheets()) return getInventoryPm();

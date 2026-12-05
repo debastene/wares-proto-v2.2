@@ -1,18 +1,20 @@
 import { BiayaEvaluasiView } from "@/components/inventory/biaya-evaluasi";
+import { AksesTerkunci } from "@/components/akses-terkunci";
 import { Alert } from "@/components/ui/alert";
 import { requireProfile } from "@/lib/auth";
-import { ambilOpRencana, sumberInventory } from "@/lib/inventory/source";
+import { ambilBiayaSimpan, ambilOpRencana, sumberInventory } from "@/lib/inventory/source";
+import { bisaLihatBiaya, peranDariProfile } from "@/lib/roles";
 
 export const metadata = { title: "Biaya & Evaluasi — WARES" };
 
 export default async function BiayaPage() {
-  // Halaman ini memuat harga & nilai Rupiah. Pada matriks akses, kolom harga/biaya
-  // adalah milik Warehouse & Admin; Maintenance tidak. Role 3-tier belum dibangun,
-  // jadi untuk sementara cukup login. Pembatasan per-peran menyusul.
-  await requireProfile();
+  const profile = await requireProfile();
+  if (!bisaLihatBiaya(peranDariProfile(profile))) {
+    return <AksesTerkunci judul="Biaya & Evaluasi" deskripsi="Halaman biaya tersedia untuk Warehouse dan Admin." />;
+  }
   try {
-    const data = await ambilOpRencana();
-    return <BiayaEvaluasiView data={data} sumber={sumberInventory()} />;
+    const [data, biayaSimpan] = await Promise.all([ambilOpRencana(), ambilBiayaSimpan()]);
+    return <BiayaEvaluasiView data={data} sumber={sumberInventory()} biayaSimpan={biayaSimpan} />;
   } catch (error) {
     console.error("Gagal memuat Biaya & Evaluasi", error);
     return (

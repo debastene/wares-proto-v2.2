@@ -200,6 +200,15 @@ export type OpRencana = {
   items: OpRencanaItem[];
 };
 
+export type BiayaSimpanSku = {
+  nama: string;
+  mesin: string;
+  satuan: string;
+  stok: number;
+  perUnit: number;
+  acuan: number;
+};
+
 /** A5 — Jadwal PM & overhaul (PM_OVERHAUL): kalender overhaul + kebutuhan sparepart per periode. */
 export type OverhaulMesin = {
   mesin: string;
@@ -256,6 +265,13 @@ export type PmReview = {
 };
 
 export type PmSchedule = PmOverhaul | PmReview;
+
+export type JumlahKalender = [pm: number, rm: number, pesanan: number];
+
+export type KalenderData = {
+  components: [nama: string, mesin: string, satuan: string][];
+  periods: [awal: string, akhir: string, jumlah: JumlahKalender[]][];
+};
 
 /** Status sumber data: menandai apakah angka berasal dari Excel/Sheets atau fixture. */
 export type SumberData = "sheets" | "fixture";

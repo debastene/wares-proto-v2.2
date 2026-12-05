@@ -10,7 +10,7 @@ export const metadata = { title: "Dashboard Inventori — WARES" };
 
 const GRAFIK_MAINTENANCE = new Set([
   "DASHBOARD", "DATA_SKU TERPAKAI", "TRANSAKSI", "BOM",
-  "PM_BAGGING", "PM_JAHIT", "PM_BAGCODING ", "PM_RECAP", "PM_MESIN", "OP_PM",
+  "PM_BAGGING", "PM_JAHIT", "PM_BAGCODING ", "PM_RECAP", "PM_MESIN", "OP_PM", "KALENDER_PM_RM",
   "DATA_KELUAR (RM)", "DATA_DEMAND (RM)", "RM_HASIL", "OP_ORDER",
 ]);
 

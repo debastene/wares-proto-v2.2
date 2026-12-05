@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,15 +21,20 @@ export function DetailSkuView({
   rows,
   sumber,
   minggu,
+  awal,
 }: {
   rows: DetailSkuRow[];
   sumber: SumberData;
-  minggu: number;
+  minggu: number[];
+  awal?: string;
 }) {
-  const [cari, setCari] = useState("");
+  const [cari, setCari] = useState(awal ?? "");
+  const [skuAktif, setSkuAktif] = useState(() => rows.find((row) => row.sparepart === awal)?.no);
+  const [hanyaRm, setHanyaRm] = useState(false);
   const [mesin, setMesin] = useState("SEMUA");
   const [kriteria, setKriteria] = useState("SEMUA");
   const [pola, setPola] = useState("SEMUA");
+  const detail = rows.find((row) => row.no === skuAktif);
 
   const daftarMesin = useMemo(
     () => ["SEMUA", ...Array.from(new Set(rows.map((r) => r.mesin)))],
@@ -41,8 +47,9 @@ export function DetailSkuView({
       .filter((r) => (mesin === "SEMUA" ? true : r.mesin === mesin))
       .filter((r) => (kriteria === "SEMUA" ? true : r.kriteria.toUpperCase() === kriteria))
       .filter((r) => (pola === "SEMUA" ? true : r.pola === pola))
+      .filter((r) => !hanyaRm || r.totalKeluar35 > 0)
       .filter((r) => (q === "" ? true : r.sparepart.toLowerCase().includes(q)));
-  }, [rows, cari, mesin, kriteria, pola]);
+  }, [rows, cari, mesin, kriteria, pola, hanyaRm]);
 
   return (
     <div className="space-y-6">
@@ -61,10 +68,29 @@ export function DetailSkuView({
           </span>
         </div>
         <p className="mt-1 text-sm text-muted">
-          Reliability → kebutuhan: ROP &amp; safety stock rekomendasi, pola demand, dan
-          pemakaian {minggu} minggu per SKU.
+          Rekomendasi stok dan pemakaian RM historis selama {minggu.length} minggu per SKU.
         </p>
       </header>
+
+      <div id="pemakaian-rm" className="scroll-mt-20">{detail && <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Pemakaian RM mingguan · {detail.sparepart}</CardTitle>
+          <p className="text-sm text-muted">DATA_DEMAND (RM) · {detail.mesin} · satuan {detail.satuan || "sesuai spreadsheet"}</p>
+          <Link href={`/jadwal-pm?sku=${encodeURIComponent(detail.sparepart)}`} className="text-sm font-semibold text-brand-dark hover:underline">Lihat kebutuhan komponen di kalender</Link>
+        </CardHeader>
+        <CardContent>
+          {detail.demand35.length ? <>
+            <dl className="mb-4 grid grid-cols-3 gap-2 text-sm">
+              <div className="rounded-lg border border-border p-2"><dt className="text-muted">Total</dt><dd className="font-semibold">{formatAngka(detail.totalKeluar35, 2)}</dd></div>
+              <div className="rounded-lg border border-border p-2"><dt className="text-muted">Rata-rata per minggu</dt><dd className="font-semibold">{formatAngka(detail.rataPerMinggu, 3)}</dd></div>
+              <div className="rounded-lg border border-border p-2"><dt className="text-muted">Puncak mingguan</dt><dd className="font-semibold">{formatAngka(Math.max(...detail.demand35), 2)}</dd></div>
+            </dl>
+            <dl className="grid grid-cols-4 gap-2 sm:grid-cols-7 lg:grid-cols-12" aria-label="Jumlah pemakaian per minggu">
+              {minggu.map((nomor, index) => <div className="rounded-lg bg-bg px-2 py-2 text-center" key={nomor}><dt className="text-xs text-muted">Minggu {nomor}</dt><dd className="text-sm font-semibold tabular-nums">{detail.demand35[index] === undefined ? "—" : formatAngka(detail.demand35[index], 2)}</dd></div>)}
+            </dl>
+          </> : <p className="text-sm text-muted">Riwayat mingguan SKU ini belum tersedia di spreadsheet.</p>}
+        </CardContent>
+      </Card>}</div>
 
       <Card>
         <CardHeader className="gap-3 pb-3">
@@ -79,6 +105,7 @@ export function DetailSkuView({
             <Pilih nilai={mesin} set={setMesin} opsi={daftarMesin} />
             <Pilih nilai={kriteria} set={setKriteria} opsi={["SEMUA", "CRITICAL", "ESSENTIAL"]} />
             <Pilih nilai={pola} set={setPola} opsi={["SEMUA", "Intermittent", "Lumpy"]} />
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hanyaRm} onChange={(e) => setHanyaRm(e.target.checked)} /> Pernah dipakai untuk RM</label>
           </div>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
@@ -88,11 +115,10 @@ export function DetailSkuView({
                 <th className="px-4 py-2.5 font-medium">Sparepart</th>
                 <th className="px-3 py-2.5 font-medium">Kriteria</th>
                 <th className="px-3 py-2.5 font-medium">Pola</th>
-                <th className="px-3 py-2.5 text-right font-medium">LT (hari)</th>
                 <th className="px-3 py-2.5 text-right font-medium">ROP</th>
                 <th className="px-3 py-2.5 text-right font-medium">SS</th>
-                <th className="px-3 py-2.5 font-medium">Dasar</th>
-                <th className="px-3 py-2.5 text-right font-medium">Σ {minggu} mgg</th>
+                <th className="px-3 py-2.5 text-right font-medium">Total RM ({minggu.length} minggu)</th>
+                <th className="px-3 py-2.5 text-right font-medium">Rata-rata / minggu</th>
                 <th className="px-4 py-2.5 font-medium">Pemakaian mingguan</th>
               </tr>
             </thead>
@@ -114,19 +140,19 @@ export function DetailSkuView({
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-muted">{r.pola || "—"}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{formatAngka(r.leadTime)}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums font-semibold">
                     {formatAngka(r.ropRekomendasi)}
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums">
                     {formatAngka(r.ssRekomendasi, 2)}
                   </td>
-                  <td className="px-3 py-2.5 text-muted">{r.dasar || "—"}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">
-                    {formatAngka(r.totalKeluar35)}
+                    {r.demand35.length ? `${formatAngka(r.totalKeluar35, 2)} ${r.satuan}` : "—"}
                   </td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{r.demand35.length ? formatAngka(r.rataPerMinggu, 3) : "—"}</td>
                   <td className="px-4 py-2.5">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a href="#pemakaian-rm" onClick={() => setSkuAktif(r.no)} className="rounded-md border border-border px-2 py-1.5 text-xs font-semibold text-brand-dark hover:underline" aria-label={`Lihat pemakaian mingguan ${r.sparepart}`}>Lihat per minggu</a>
                       <Sparkline data={r.demand35} />
                       <StatusBadge status={r.status} />
                     </div>
@@ -135,7 +161,7 @@ export function DetailSkuView({
               ))}
               {terfilter.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-sm text-muted">
+                  <td colSpan={8} className="px-4 py-10 text-center text-sm text-muted">
                     Tidak ada SKU yang cocok dengan filter.
                   </td>
                 </tr>

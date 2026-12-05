@@ -13,10 +13,9 @@ export function AnalisisDashboardView({ analisis }: { analisis: AnalisisDashboar
       <PanelAnalisis
         judul="Economic"
         tabel={analisis.economic}
-        jumlahTabelTerbuka={2}
         ringkasan={biaya && bcr ? `BCR (${biaya.columns[2]}) ${bcr}` : undefined}
       />
-      <PanelAnalisis judul="Comparison" tabel={analisis.comparison} jumlahTabelTerbuka={1} />
+      <PanelAnalisis judul="Comparison" tabel={analisis.comparison} />
     </div>
   );
 }
@@ -24,12 +23,10 @@ export function AnalisisDashboardView({ analisis }: { analisis: AnalisisDashboar
 function PanelAnalisis({
   judul,
   tabel,
-  jumlahTabelTerbuka,
   ringkasan,
 }: {
   judul: string;
   tabel: TabelAnalisisInventori[];
-  jumlahTabelTerbuka: number;
   ringkasan?: string;
 }) {
   return (
@@ -40,8 +37,8 @@ function PanelAnalisis({
       </CardHeader>
       <CardContent className="space-y-4">
         {tabel.length === 0 && <p className="text-sm text-muted">Data tab {judul} belum tersedia.</p>}
-        {tabel.map((data, index) => (
-          <details key={data.title} open={index < jumlahTabelTerbuka} className="rounded-lg border border-border">
+        {tabel.map((data) => (
+          <details key={data.title} className="rounded-lg border border-border">
             <summary className="cursor-pointer px-4 py-3 font-medium text-ink">{data.title}</summary>
             <div className="overflow-x-auto">
               <table aria-label={data.title} className="w-full text-sm">

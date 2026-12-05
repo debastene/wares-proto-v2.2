@@ -2,7 +2,7 @@
 
 import { Check } from "lucide-react";
 
-import { KATEGORI } from "@/lib/constants";
+import { KATEGORI_PERMINTAAN } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 /**
@@ -18,6 +18,7 @@ export function KategoriPicker({
   onChange: (next: string[]) => void;
   invalid?: boolean;
 }) {
+  const pilihan: string[] = [...new Set([...KATEGORI_PERMINTAAN, ...terpilih])];
   function toggle(k: string) {
     onChange(terpilih.includes(k) ? terpilih.filter((x) => x !== k) : [...terpilih, k]);
   }
@@ -29,7 +30,7 @@ export function KategoriPicker({
         invalid && "ring-2 ring-destructive/30 ring-offset-2"
       )}
     >
-      {KATEGORI.map((k) => {
+      {pilihan.map((k) => {
         const aktif = terpilih.includes(k);
         return (
           <button

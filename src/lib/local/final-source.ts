@@ -8,7 +8,7 @@ import { unstable_cache } from "next/cache";
 
 import type { MasterDataItem, StockSnapshot } from "@/lib/google-sheets/client";
 import type {
-  AnalisisDashboardInventori, DashboardInventory, DataDemand, GrafikSheetFinal, ItemRmHasil,
+  AnalisisDashboardInventori, BiayaSimpanSku, DashboardInventory, DataDemand, GrafikSheetFinal, ItemRmHasil, JumlahKalender, KalenderData,
   OpOrder, OpRencana, PmSchedule, PolaItem, ProyeksiStok,
 } from "@/lib/inventory/types";
 
@@ -35,12 +35,14 @@ type Snapshot = ModelSnapshot & {
   master: MasterDataItem[];
   transactions: Transaksi[];
   historyRM: PengeluaranRM[];
+  biayaSimpan: BiayaSimpanSku[];
+  kalender: KalenderData | null;
   fetchedAt: number;
 };
 
 type SnapshotCache = { last?: Snapshot; loading?: Promise<Snapshot>; nextAttempt: number };
-const processCache = globalThis as typeof globalThis & { waresFinalModelCacheV3?: SnapshotCache };
-const cache = processCache.waresFinalModelCacheV3 ??= { nextAttempt: 0 };
+const processCache = globalThis as typeof globalThis & { waresFinalModelCacheV5?: SnapshotCache };
+const cache = processCache.waresFinalModelCacheV5 ??= { nextAttempt: 0 };
 
 function rawValue(cell: ExcelCell): Cell {
   const value = cell.formula ? cell.result : cell.value;
@@ -102,6 +104,67 @@ function textValue(value?: Cell): string {
   return value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? "").trim();
 }
 
+function biayaSimpanDariCost(rows: Cell[][], items: DashboardInventory["items"]): BiayaSimpanSku[] {
+  const header = rows.findIndex((row) => row.some((value) => textValue(value).toLowerCase() === "holding cost"));
+  if (header < 0) return [];
+  const biaya = rows[header].findIndex((value) => textValue(value).toLowerCase() === "holding cost");
+  const labelKolom = rows[header].slice(0, biaya).map((value) => textValue(value).toLowerCase());
+  const kolom = (label: string) => labelKolom.lastIndexOf(label);
+  const [mesin, nama, jumlah] = [kolom("mesin"), kolom("sparepart"), kolom("quantity")];
+  if (Math.min(mesin, nama, jumlah) < 0) return [];
+  const kunci = (bagian: string, sparepart: string) => `${bagian}|${sparepart}`.toUpperCase().replace(/\s+/g, " ");
+  const tarif = new Map<string, { perUnit: number; acuan: number }>();
+  const ganda = new Set<string>();
+  for (const row of rows.slice(header + 1)) {
+    const qty = row[jumlah];
+    const acuan = row[biaya];
+    const bagian = textValue(row[mesin]);
+    const sparepart = textValue(row[nama]);
+    if (!bagian || !sparepart || typeof qty !== "number" || qty <= 0 || typeof acuan !== "number" || acuan < 0) continue;
+    const key = kunci(bagian, sparepart);
+    if (tarif.has(key)) ganda.add(key);
+    tarif.set(key, { perUnit: acuan / qty, acuan });
+  }
+  return items.flatMap((item) => {
+    const key = kunci(item.mesin, item.sparepart);
+    const cocok = ganda.has(key) ? undefined : tarif.get(key);
+    return cocok ? [{ ...cocok, nama: item.sparepart, mesin: item.mesin, satuan: item.satuan, stok: item.stokFisik }] : [];
+  });
+}
+
+function kalenderDariSheet(rows: Cell[][]): KalenderData | null {
+  const header = ["Awal periode", "Akhir periode", "SKU", "Mesin", "Satuan", "PM terjadwal", "Estimasi RM", "Rencana pesan"];
+  if (!header.every((label, index) => rows[0]?.[index] === label)) return null;
+  const tanggal = (value: Cell) => /^\d{4}-\d{2}-\d{2}$/.test(textValue(value));
+  const jumlah = (value?: Cell) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+  const komponen = new Map<string, KalenderData["components"][number]>();
+  const periode = new Map<string, { akhir: string; kebutuhan: Map<string, JumlahKalender> }>();
+  for (const [dari, sampai, sku, bagian, unit, pm, rm, pesan] of rows.slice(1)) {
+    if (!textValue(dari) && !textValue(sku)) continue;
+    const [awal, akhir, nama, mesin, satuan] = [dari, sampai, sku, bagian, unit].map(textValue);
+    const [qtyPm, qtyRm, qtyPesan] = [pm, rm, pesan].map(jumlah);
+    if (!tanggal(awal) || !tanggal(akhir) || akhir < awal || !nama || !mesin || !satuan || qtyPm === null || qtyRm === null || qtyPesan === null) return null;
+    const key = nama.toUpperCase().replace(/\s+/g, " ");
+    const window = periode.get(awal) ?? { akhir, kebutuhan: new Map<string, JumlahKalender>() };
+    const item = komponen.get(key);
+    if (window.akhir !== akhir || window.kebutuhan.has(key) || (item && (item[1] !== mesin || item[2] !== satuan))) return null;
+    window.kebutuhan.set(key, [qtyPm, qtyRm, qtyPesan]);
+    periode.set(awal, window);
+    komponen.set(key, [nama, mesin, satuan]);
+  }
+  if (!periode.size || !komponen.size) return null;
+  const urutan = [...periode.keys()].sort();
+  if (urutan.some((awal, index) => index > 0 && awal <= periode.get(urutan[index - 1])!.akhir)) return null;
+  const sku = [...komponen.keys()];
+  return {
+    components: [...komponen.values()],
+    periods: urutan.map((awal) => {
+      const { akhir, kebutuhan } = periode.get(awal)!;
+      return [awal, akhir, sku.map((key) => kebutuhan.get(key) ?? [0, 0, 0])];
+    }),
+  };
+}
+
 async function fetchSnapshot(): Promise<Snapshot> {
   const url = new URL(`https://docs.google.com/spreadsheets/d/${workbookId}/export`);
   url.searchParams.set("format", "xlsx");
@@ -149,6 +212,18 @@ async function fetchSnapshot(): Promise<Snapshot> {
   ).runInContext(createContext(context), { timeout: 8_000 }) as string;
   const model = JSON.parse(result) as ModelSnapshot;
   const { dashboard } = model;
+  const kalender = kalenderDariSheet(grids.KALENDER_PM_RM ?? []);
+  if (kalender) model.charts.push({
+    sheet: "KALENDER_PM_RM",
+    title: "SKU yang dibutuhkan per minggu",
+    type: "line",
+    unit: "SKU",
+    series: ["PM terjadwal", "Estimasi RM"],
+    points: kalender.periods.map(([awal, , kebutuhan]) => ({
+      label: awal,
+      values: [kebutuhan.filter(([pm]) => pm > 0).length, kebutuhan.filter(([, rm]) => rm > 0).length],
+    })),
+  });
   const catalog = new Map(
     (grids["DATA_SKU TERPAKAI"] ?? []).slice(1)
       .filter((row) => textValue(row[0]))
@@ -179,6 +254,8 @@ async function fetchSnapshot(): Promise<Snapshot> {
   });
   return {
     ...model, fetchedAt, master, transactions, historyRM,
+    biayaSimpan: biayaSimpanDariCost(grids.COST ?? [], dashboard.items),
+    kalender,
     stock: {
       items: dashboard.items.map((item, index) => ({
         kode_barang: null, nama_barang: item.sparepart, stok: item.stokFisik,
@@ -192,7 +269,7 @@ async function fetchSnapshot(): Promise<Snapshot> {
   };
 }
 
-const readSharedFinal = unstable_cache(fetchSnapshot, ["wares-final-workbook-export-v3"], { revalidate: 120 });
+const readSharedFinal = unstable_cache(fetchSnapshot, ["wares-final-workbook-export-v5"], { revalidate: 120 });
 
 export async function readLocalFinal() {
   const production = process.env.NODE_ENV === "production";

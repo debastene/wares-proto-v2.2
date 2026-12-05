@@ -14,6 +14,8 @@ export const KATEGORI = [
 
 export type Kategori = (typeof KATEGORI)[number];
 
+export const KATEGORI_PERMINTAAN = ["BAGGING MACHINE", "MESIN JAHIT", "MESIN BAGCODING"] as const satisfies readonly Kategori[];
+
 /**
  * Daftar lokasi pekerjaan yang bisa dipilih (searchable, tidak bebas ketik).
  * Diturunkan dari lokasi nyata pada katalog gudang; tambah di sini bila ada lokasi baru.
