@@ -41,8 +41,8 @@ type Snapshot = ModelSnapshot & {
 };
 
 type SnapshotCache = { last?: Snapshot; loading?: Promise<Snapshot>; nextAttempt: number };
-const processCache = globalThis as typeof globalThis & { waresFinalModelCacheV5?: SnapshotCache };
-const cache = processCache.waresFinalModelCacheV5 ??= { nextAttempt: 0 };
+const processCache = globalThis as typeof globalThis & { waresFinalModelCacheV6?: SnapshotCache };
+const cache = processCache.waresFinalModelCacheV6 ??= { nextAttempt: 0 };
 
 function rawValue(cell: ExcelCell): Cell {
   const value = cell.formula ? cell.result : cell.value;
@@ -269,7 +269,7 @@ async function fetchSnapshot(): Promise<Snapshot> {
   };
 }
 
-const readSharedFinal = unstable_cache(fetchSnapshot, ["wares-final-workbook-export-v5"], { revalidate: 120 });
+const readSharedFinal = unstable_cache(fetchSnapshot, ["wares-final-workbook-export-v6"], { revalidate: 120 });
 
 export async function readLocalFinal() {
   const production = process.env.NODE_ENV === "production";

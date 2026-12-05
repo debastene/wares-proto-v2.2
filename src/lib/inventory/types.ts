@@ -109,13 +109,15 @@ export type PolaItem = {
 export type SeriesProyeksi = {
   nama: string;
   bagian: string;
-  stok: number[];
+  stok: (number | null)[];
+  kekurangan?: (number | null)[];
+  tiba?: (number | null)[];
 };
 
 export type ProyeksiStok = {
   reviewDates: string[];
-  nilaiStok: number[];
-  jumlahKurang: number[];
+  nilaiStok: (number | null)[];
+  jumlahKurang: (number | null)[];
   series: SeriesProyeksi[];
 };
 

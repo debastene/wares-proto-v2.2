@@ -3340,24 +3340,31 @@ function getInventoryDemand_() {
 
 function getInventoryProyeksi_() {
   var g = invGrid_(INV_SHEETS.OP_STOK);
-  var CAP = 53;
   var rowTgl = invFindRow_(g, function (r) { return invRowHas_(r, "Tanggal review"); });
   var rowNilai = invFindRow_(g, function (r) { return invRowHas_(r, "Nilai stok positif (Rp)"); });
   var rowShort = invFindRow_(g, function (r) { return invRowHas_(r, "Jumlah SKU kekurangan"); });
+  var aktif = invFindRow_(g, function (r) { return invRowHas_(r, "Aktif (1/0)"); });
+  if (rowTgl < 0) throw apiError_("INVALID_SHEET", "Tanggal review OP_STOK tidak ditemukan.");
+
+  function angka(row, col, precision) {
+    var value = (g[row] || [])[col];
+    return typeof value === "number" && isFinite(value) ? invRound_(value, precision) : null;
+  }
 
   var dataCols = [];
   for (var c = 0; c < g[rowTgl].length; c++) {
-    if (invIsDate_(g[rowTgl][c])) { dataCols.push(c); if (dataCols.length >= CAP) break; }
+    if (invIsDate_(g[rowTgl][c]) && (aktif < 0 || invNum_(g[aktif][c]) === 1)) dataCols.push(c);
   }
   var reviewDates = [], nilaiStok = [], jumlahKurang = [];
   for (var d = 0; d < dataCols.length; d++) {
     reviewDates.push(invIso_(g[rowTgl][dataCols[d]]));
-    nilaiStok.push(Math.round(invNum_(g[rowNilai][dataCols[d]])));
-    jumlahKurang.push(Math.round(invNum_(g[rowShort][dataCols[d]])));
+    nilaiStok.push(angka(rowNilai, dataCols[d], 0));
+    jumlahKurang.push(angka(rowShort, dataCols[d], 0));
   }
 
   // Blok stok fisik per SKU: header memuat "Nama sparepart".
   var blockI = invFindRow_(g, function (r) { return invRowHas_(r, "Nama sparepart"); });
+  if (blockI < 0) throw apiError_("INVALID_SHEET", "Tabel SKU OP_STOK tidak ditemukan.");
   var nameCol = -1, bagianCol = -1;
   for (var h = 0; h < g[blockI].length; h++) {
     var lbl = invStr_(g[blockI][h]);
@@ -3365,6 +3372,20 @@ function getInventoryProyeksi_() {
     if (lbl === "Bagian") bagianCol = h;
   }
   if (bagianCol < 0) bagianCol = nameCol - 1;
+
+  function deretPerSku(judul) {
+    var marker = invFindRow_(g, function (r) { return invRowHasSub_(r, judul); });
+    if (marker < 0 || !invRowHas_(g[marker + 1] || [], "Nama sparepart")) return null;
+    var items = Object.create(null);
+    for (var idx = marker + 2; idx < g.length; idx++) {
+      var sku = invStr_(g[idx][nameCol]);
+      if (!sku) break;
+      items[sku] = dataCols.map(function (col) { return angka(idx, col, 3); });
+    }
+    return items;
+  }
+  var kekurangan = deretPerSku("Kekurangan (unit) bila stok fisik");
+  var tiba = deretPerSku("Barang yang tiba dalam interval");
 
   var series = [];
   for (var i = blockI + 1; i < g.length; i++) {
@@ -3374,9 +3395,12 @@ function getInventoryProyeksi_() {
     }
     var stok = [];
     for (var s = 0; s < dataCols.length; s++) {
-      stok.push(invRound_(g[i][dataCols[s]], 3));
+      stok.push(angka(i, dataCols[s], 3));
     }
-    series.push({ nama: nama, bagian: invStr_(g[i][bagianCol]), stok: stok });
+    var item = { nama: nama, bagian: invStr_(g[i][bagianCol]), stok: stok };
+    if (kekurangan && kekurangan[nama]) item.kekurangan = kekurangan[nama];
+    if (tiba && tiba[nama]) item.tiba = tiba[nama];
+    series.push(item);
   }
 
   return { reviewDates: reviewDates, nilaiStok: nilaiStok, jumlahKurang: jumlahKurang, series: series };

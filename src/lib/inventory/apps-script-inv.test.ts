@@ -343,6 +343,31 @@ test("inv.proyeksi: tanggal review, ringkasan, dan deret stok (dibulatkan 3 desi
   assert.deepEqual(p.series[0].stok, [3, 2.971]);
 });
 
+test("inv.proyeksi: review nonaktif disisihkan dan angka kosong tetap kosong", () => {
+  const awal = new Date("2026-01-01T00:00:00Z");
+  const berikutnya = new Date("2026-01-08T00:00:00Z");
+  const nonaktif = new Date("2026-01-15T00:00:00Z");
+  const header = ["No", "Bagian", "Nama sparepart", "", awal, berikutnya, nonaktif];
+  const item = [1, "BAGGING", "Material A", ""];
+  const grid = [
+    ["", "", "Tanggal review", "", awal, berikutnya, nonaktif],
+    ["", "", "Aktif (1/0)", "", 1, 1, 0],
+    ["", "", "Nilai stok positif (Rp)", "", 150, "", 0],
+    ["", "", "Jumlah SKU kekurangan", "", 1, 0, 0],
+    header, [...item, -1.5, "", 0], [],
+    ["Kekurangan (unit) bila stok fisik negatif sebesar 0,5 unit atau lebih"],
+    header, [...item, 1.5, "", 0], [],
+    ["Barang yang tiba dalam interval (tanggal review, tanggal review berikutnya)"],
+    header, [...item, 0, 2, 0],
+  ];
+  assert.deepEqual(panggil(muat({ OP_STOK: grid }), "getInventoryProyeksi_"), {
+    reviewDates: ["2026-01-01", "2026-01-08"],
+    nilaiStok: [150, null],
+    jumlahKurang: [1, 0],
+    series: [{ nama: "Material A", bagian: "BAGGING", stok: [-1.5, null], kekurangan: [1.5, null], tiba: [0, 2] }],
+  });
+});
+
 test("inv.oporder: ringkasan per review & qty pesan per SKU", () => {
   const ctx = muat(gridsSintetis());
   const o = panggil<{
