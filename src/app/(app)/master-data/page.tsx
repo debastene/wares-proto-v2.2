@@ -1,8 +1,7 @@
 import { AksesTerkunci } from "@/components/akses-terkunci";
 import { MasterDataEditor } from "@/components/master-data-editor";
-import { Alert } from "@/components/ui/alert";
 import { requireProfile } from "@/lib/auth";
-import { isLocalFinalMode, isLocalMode, LOCAL_FINAL_READONLY_MESSAGE } from "@/lib/local-mode";
+import { isLocalFinalMode, isLocalMode } from "@/lib/local-mode";
 import { inspectMasterSource } from "@/lib/master-data/config";
 
 export const metadata = { title: "Master Data — WARES" };
@@ -34,11 +33,6 @@ export default async function MasterDataPage() {
             : "Kelola identitas, lokasi, dan status material dari sumber data gudang yang aktif."}
         </p>
       </div>
-      {finalLokal && (
-        <Alert variant="warning">
-          {LOCAL_FINAL_READONLY_MESSAGE} Kode material, rak, area, dan lokasi belum tersedia di sumber.
-        </Alert>
-      )}
       <MasterDataEditor
         segarkanOtomatis={finalLokal || (!isLocalMode() && sourceConfig.ok && sourceConfig.source === "sheets")}
         source={finalLokal ? "sheets" : sourceConfig.ok ? sourceConfig.source : null}

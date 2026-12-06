@@ -114,6 +114,7 @@ export function TopBar({
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={false}
                 title={item.terkunci ? "Kontak admin warehouse untuk mengakses fitur ini." : undefined}
                 className={cn(
                   "flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
@@ -179,6 +180,7 @@ export function TopBar({
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   onClick={() => setMenuTerbuka(false)}
                   className={cn(
                     "flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium",

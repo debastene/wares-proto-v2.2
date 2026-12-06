@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 
 import { gayaTooltip, useWarnaGrafik, type WarnaGrafik } from "@/components/dashboard/warna-grafik";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { GrafikSheetFinal } from "@/lib/inventory/types";
@@ -59,6 +61,24 @@ function formatNilai(value: number, unit: string) {
   return `${formatAngka(value, 2)} ${unit}`;
 }
 
+function GrafikDekatLayar({ height, children }: { height: number; children: ReactNode }) {
+  const wadah = useRef<HTMLDivElement>(null);
+  const [terlihat, setTerlihat] = useState(false);
+  useEffect(() => {
+    if (!wadah.current) return;
+    if (typeof IntersectionObserver !== "function") {
+      setTerlihat(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => setTerlihat(entry.isIntersecting), { rootMargin: "280px 0px" });
+    observer.observe(wadah.current);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={wadah} className="min-w-0 border-t border-border pt-3" style={{ height }}>
+    {terlihat ? children : null}
+  </div>;
+}
+
 function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik }) {
   const format = (value: number) => formatNilai(value, data.unit);
   const tick = { fontSize: 11, fill: warna.sumbu };
@@ -101,7 +121,7 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
           <p className="text-sm text-muted">0 transaksi tercatat di tab TRANSAKSI.</p>
         ) : punyaData ? (
           <>
-            <div className="min-w-0 border-t border-border pt-3" style={{ height: bar ? Math.max(224, points.length * 25 + 50) : 232 }}>
+            <GrafikDekatLayar height={bar ? Math.max(224, points.length * 25 + 50) : 232}>
               <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={40}>
                 {pie ? (
                   <PieChart>
@@ -146,7 +166,7 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
                   </LineChart>
                 )}
               </ResponsiveContainer>
-            </div>
+            </GrafikDekatLayar>
             {pie && (
               <ul className="grid gap-2 text-xs sm:grid-cols-2">
                 {points.map(({ label, values }, index) => (
@@ -189,9 +209,18 @@ export function GrafikSpreadsheetFinal({ grafik, modeLive }: {
 
   return (
     <section className="space-y-4" aria-labelledby="grafik-final">
-      <div>
-        <h2 className="text-xl font-semibold text-ink" id="grafik-final">Grafik spreadsheet final</h2>
-        {grafik && <p className="mt-1 text-sm text-muted">{grafik.length} dari {grafik.length} tab Google Sheets tersedia untuk peran ini.</p>}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold text-ink" id="grafik-final">Grafik spreadsheet final</h2>
+          {grafik && <p className="mt-1 text-sm text-muted">{grafik.length} dari {grafik.length} tab Google Sheets tersedia untuk peran ini.</p>}
+        </div>
+        {grafik && <EksporExcel label="Unduh data grafik" file="wares-data-grafik" sheets={() => [{
+          nama: "Data grafik",
+          kolom: ["Kategori", "Tab sumber", "Grafik", "Periode atau kelompok", "Seri", "Satuan", "Nilai"],
+          baris: sections.flatMap(({ label, charts }) => charts.flatMap((chart) => chart.points.flatMap((p) =>
+            chart.series.map((s, i) => [label, chart.sheet.trim(), chart.title, p.label, s, chart.unit, p.values[i] ?? null])
+          ))),
+        }]} />}
       </div>
       {grafik ? (
         <>

@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, PackagePlus, RefreshCw } from "lucide-react";
 
 import { ItemCombobox, type PilihanStok } from "@/components/item-combobox";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -648,7 +649,14 @@ export function InputStockForm({ actorId, readOnly = false }: { actorId: string;
       <fieldset disabled={transaksiBelumPasti} className="m-0 min-w-0 border-0 p-0">
         <Card>
         <CardHeader>
-          <CardTitle>Data Barang Masuk</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle>Data Barang Masuk</CardTitle>
+            <EksporExcel file="wares-draft-input-stok" label="Unduh draft Excel" sheets={() => [{
+              nama: "Draft barang masuk",
+              kolom: ["Tanggal (WIB)", "Kode material", "Sparepart", "Mesin", "Satuan", "Rak", "Area", "Jumlah masuk", "Keterangan"],
+              baris: [[tanggal, barang?.kode_barang ?? "", barang?.nama_barang ?? "", barang?.kategori ?? "", barang?.satuan ?? "", rack && Number.isFinite(Number(rack)) ? Number(rack) : null, area, jumlah && Number.isFinite(Number(jumlah)) ? Number(jumlah) : null, pilihanKeterangan === "__lainnya__" ? keteranganLain : pilihanKeterangan]],
+            }]} />
+          </div>
           <CardDescription>
             Isian ini akan ditambahkan ke jurnal MASUK dan laporan stok bulan berjalan.
           </CardDescription>
@@ -842,7 +850,7 @@ export function InputStockForm({ actorId, readOnly = false }: { actorId: string;
           ) : (
             <PackagePlus aria-hidden="true" />
           )}
-          {transactionState.kind === "submitting"
+          {readOnly ? "Simpan tidak tersedia" : transactionState.kind === "submitting"
             ? "Mengirim…"
             : transactionState.kind === "checking"
               ? "Memeriksa Status…"

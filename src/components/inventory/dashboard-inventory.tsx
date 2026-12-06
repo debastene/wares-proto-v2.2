@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { AlertTriangle, PackageCheck, ShoppingCart, Boxes } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -154,7 +155,14 @@ export function DashboardInventoryView({
       {/* Tabel SKU */}
       <Card>
         <CardHeader className="gap-3 pb-3">
-          <CardTitle className="text-base">Daftar SKU ({terfilter.length})</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">Daftar SKU ({terfilter.length})</CardTitle>
+            <EksporExcel file="wares-dashboard" sheets={() => [
+              { nama: "Ringkasan", kolom: ["Tanggal review", "Total SKU", "Kritis", "Pesan sekarang", "Cukup", "Nilai pesanan (Rp)"], baris: [[ringkasan.tanggalAcuan, ringkasan.totalSku, ringkasan.kritis, ringkasan.pesanSekarang, ringkasan.cukup, ringkasan.nilaiPesanan]] },
+              { nama: "Status per mesin", kolom: ["Mesin", "Kritis", "Pesan sekarang", "Cukup", "Total"], baris: perMesin.map((m) => [m.mesin, m.kritis, m.pesanSekarang, m.cukup, m.total]) },
+              { nama: "Daftar SKU terfilter", kolom: ["Sparepart", "Mesin", "Target S", "Stok fisik", "Status", "Jumlah pesan", "Satuan", "Perkiraan tiba"], baris: terfilter.map((i) => [i.sparepart, i.mesin, i.targetS, i.stokFisik, i.status, i.jumlahPesan, i.satuan, i.perkiraanTiba]) },
+            ]} />
+          </div>
           <p className="text-sm text-muted">Pilih komponen untuk melihat pemakaian RM mingguan. Kebutuhan terjadwal per tanggal tersedia di <Link className="font-semibold text-brand-dark hover:underline" href="/jadwal-pm">Jadwal PM &amp; Overhaul</Link>.</p>
           <div className="flex flex-wrap gap-2">
             <Input

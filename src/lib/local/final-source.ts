@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createContext, Script } from "node:vm";
 import { Workbook, type Cell as ExcelCell } from "exceljs";
+import { after } from "next/server";
 import { unstable_cache } from "next/cache";
 
 import type { MasterDataItem, StockSnapshot } from "@/lib/google-sheets/client";
@@ -281,9 +282,9 @@ export async function readLocalFinal() {
       cache.nextAttempt = Math.max(Date.now() + 10_000, snapshot.fetchedAt + refreshMs);
       return snapshot;
     }).finally(() => { cache.loading = undefined; });
-    void cache.loading.catch((error: unknown) => console.error("Penyegaran workbook final gagal", error));
+    const penyegaran = cache.loading.catch((error: unknown) => console.error("Penyegaran workbook final gagal", error));
+    if (production && cache.last) after(async () => { await penyegaran; });
   }
-  if (production && cache.loading) return cache.loading;
   if (cache.last) return cache.last;
   if (cache.loading) return cache.loading;
   throw new Error("Workbook final belum termuat. Coba muat ulang sebentar lagi.");

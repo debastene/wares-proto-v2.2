@@ -14,6 +14,7 @@ import {
 import { CalendarClock, RefreshCw } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { gayaTooltip, useLayarKecil, useWarnaGrafik } from "@/components/dashboard/warna-grafik";
 import type { PmSchedule, SumberData } from "@/lib/inventory/types";
 import { cn, formatAngka, tanggalIndonesia } from "@/lib/utils";
@@ -185,6 +186,11 @@ export function JadwalPmView({
             <CardTitle className="text-base">
               Sparepart dibutuhkan pada periode ini ({kebutuhanPeriode.length})
             </CardTitle>
+            <EksporExcel label="Unduh jadwal final" file="wares-jadwal-pm-final" sheets={() => [{
+              nama: "Kebutuhan periode",
+              kolom: ["Awal periode", "Akhir periode", "Sparepart", "Mesin", "Jumlah", "Satuan"],
+              baris: kebutuhanPeriode.map((r) => [periods[idx]?.awal ?? "", overhaul?.periods[idx]?.akhir ?? "", r.nama, r.bagian, r.qty, r.satuan]),
+            }]} />
             <select
               aria-label="Pilih periode kebutuhan PM"
               value={idx}

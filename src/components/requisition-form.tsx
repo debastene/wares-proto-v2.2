@@ -6,6 +6,7 @@ import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { Eye, Info, Loader2, PackageCheck, Plus, RefreshCw, Trash2 } from "lucide-react";
 
 import { FieldError } from "@/components/field-error";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { ItemCombobox, type PilihanStok } from "@/components/item-combobox";
 import { KategoriPicker } from "@/components/kategori-picker";
 import { LokasiCombobox } from "@/components/lokasi-combobox";
@@ -21,6 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requestSchema, type RequestValues } from "@/lib/schemas";
+import { tabelPermintaan } from "@/lib/ekspor-permintaan";
 import type { Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -255,11 +257,14 @@ export function RequisitionForm({ profile, awal, readOnly = false }: {
 
   return (
     <form onSubmit={handleSubmit(onPreview)} className="space-y-6" noValidate>
-      <div>
-        <h1>{awal ? "Edit Permintaan" : "Buat Permintaan"}</h1>
-        <p className="mt-1.5 text-sm text-muted">
-          Surat Pengambilan Barang — Departemen Pergudangan &amp; Pengantongan.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1>{awal ? "Edit Permintaan" : "Buat Permintaan"}</h1>
+          <p className="mt-1.5 text-sm text-muted">
+            Surat Pengambilan Barang — Departemen Pergudangan &amp; Pengantongan.
+          </p>
+        </div>
+        <EksporExcel file="wares-draft-permintaan" label="Unduh draft Excel" sheets={() => tabelPermintaan(getValues(), awal?.tanggal)} />
       </div>
 
       {awal && memuatStokEdit ? (

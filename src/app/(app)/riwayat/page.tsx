@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FilePlus2, Inbox } from "lucide-react";
 
 import { RiwayatList } from "@/components/riwayat-list";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { requireProfile } from "@/lib/auth";
@@ -54,7 +55,13 @@ export default async function RiwayatPage() {
 
     return (
       <section className="space-y-5">
-        <h1>{profile.is_admin ? "Riwayat Permintaan" : "Riwayat Saya"}</h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h1>{profile.is_admin ? "Riwayat Permintaan" : "Riwayat Saya"}</h1>
+          <EksporExcel file="wares-riwayat" disabled={profile.is_admin && !sumber} sheets={sumber ? [
+            { nama: "Transaksi keluar", kolom: ["Tanggal", "Sparepart", "Jumlah", "Keterangan"], baris: transaksi.map((r) => [r.tanggal, r.nama, r.jumlah, r.catatan]) },
+            { nama: "Riwayat RM", kolom: ["Tanggal", "Sparepart", "Jumlah"], baris: sumber.historyRM.map((r) => [r.tanggal, r.nama, r.jumlah]) },
+          ] : [{ nama: "Riwayat saya", kolom: ["Tanggal", "Sparepart", "Jumlah"], baris: [] }]} />
+        </div>
         {profile.is_admin ? (
           <>
             <p className="text-sm text-muted">Pengeluaran barang dari tab TRANSAKSI spreadsheet final.</p>
@@ -92,12 +99,18 @@ export default async function RiwayatPage() {
               : "Surat Pengambilan Barang yang pernah kamu ajukan."}
           </p>
         </div>
-        <Button asChild className="w-full sm:w-auto">
-          <Link href="/buat-permintaan">
-            <FilePlus2 className="h-4 w-4" />
-            Buat Permintaan
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <EksporExcel file="wares-riwayat" disabled={!!errorPesan} sheets={[{
+            nama: "Riwayat permintaan", kolom: ["Tanggal dibuat", "Pekerjaan", "Lokasi", "Jenis barang", "Diminta", "Diberikan", ...(profile.is_admin ? ["Pemohon"] : [])],
+            baris: daftar.map((r) => [r.created_at, r.pekerjaan, r.lokasi_pekerjaan, r.jumlah_item, r.total_permintaan, r.total_diberikan, ...(profile.is_admin ? [r.nama_pemilik ?? ""] : [])]),
+          }]} />
+          <Button asChild className="w-full sm:w-auto">
+            <Link href="/buat-permintaan">
+              <FilePlus2 className="h-4 w-4" />
+              Buat Permintaan
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {errorPesan ? (

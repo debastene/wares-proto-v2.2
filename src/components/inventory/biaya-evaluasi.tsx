@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { Input } from "@/components/ui/input";
 import type { BiayaSimpanSku, OpRencana, SumberData } from "@/lib/inventory/types";
 import { cn, formatAngka, formatRupiah, tanggalIndonesia } from "@/lib/utils";
@@ -96,7 +97,13 @@ export function BiayaEvaluasiView({
       {/* Tabel biaya per SKU */}
       <Card>
         <CardHeader className="gap-3 pb-3">
-          <CardTitle className="text-base">Biaya pada periode evaluasi</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">Biaya pada periode evaluasi</CardTitle>
+            <EksporExcel file="wares-biaya-evaluasi" sheets={() => [
+              { nama: "Ringkasan", kolom: ["Tahun acuan", "Jumlah PO", "Unit dipesan", "Nilai pesanan (Rp)", "Biaya pesan (Rp)", "Biaya simpan (Rp)"], baris: [[params.tahunAcuan, ringkasan.jumlahPO, ringkasan.totalUnitDipesan, ringkasan.nilaiPesanan, ringkasan.biayaPesan, ringkasan.biayaSimpan]] },
+              { nama: "Biaya per SKU", kolom: ["Sparepart", "Mesin", "Satuan", "Harga (Rp/unit)", "Nilai pesanan (Rp)", "Biaya simpan (Rp)"], baris: baris.map((r) => [r.nama, r.bagian, r.satuan, r.harga, r.nilaiPesSku, r.biayaSimpanSku]) },
+            ]} />
+          </div>
           <Input
             placeholder="Cari sparepart…"
             value={cari}
@@ -150,7 +157,17 @@ function HoldingCost({ rows, totalSku }: { rows: BiayaSimpanSku[]; totalSku: num
       <KartuBiaya label="Estimasi tahunan untuk stok pada review" nilai={formatRupiah(estimasi)} sorot />
     </div>}
     <Card>
-      <CardHeader className="gap-3 pb-3"><CardTitle className="text-base">Holding cost per komponen</CardTitle><Input aria-label="Cari komponen holding cost" placeholder="Cari komponen atau mesin…" className="h-9 max-w-xs" value={cari} onChange={(e) => setCari(e.target.value)} /></CardHeader>
+      <CardHeader className="gap-3 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-base">Holding cost per komponen</CardTitle>
+          <EksporExcel label="Unduh holding cost" file="wares-holding-cost" sheets={() => [{
+            nama: "Holding cost per komponen",
+            kolom: ["Komponen", "Mesin", "Satuan", "Stok fisik", "Rp/unit/tahun", "Biaya acuan (Rp)", "Estimasi Rp/tahun"],
+            baris: tampil.map((r) => [r.nama, r.mesin, r.satuan, r.stok, r.perUnit, r.acuan, biayaStok(r)]),
+          }]} />
+        </div>
+        <Input aria-label="Cari komponen holding cost" placeholder="Cari komponen atau mesin…" className="h-9 max-w-xs" value={cari} onChange={(e) => setCari(e.target.value)} />
+      </CardHeader>
       <CardContent className="overflow-x-auto p-0">
         <table className="w-full min-w-[660px] text-sm">
           <thead className="border-y border-border bg-bg/50 text-left text-xs text-muted"><tr><th className="px-4 py-2.5">Komponen</th><th className="px-3 py-2.5 text-right">Stok fisik</th><th className="px-3 py-2.5 text-right">Rp/unit/tahun</th><th className="px-3 py-2.5 text-right">Biaya acuan</th><th className="px-4 py-2.5 text-right">Estimasi Rp/tahun</th></tr></thead>

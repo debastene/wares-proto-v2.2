@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EksporExcel } from "@/components/ekspor-excel";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireProfile } from "@/lib/auth";
@@ -18,7 +19,13 @@ export default async function PanduanPage() {
   ];
 
   return <div className="space-y-5">
-    <header><h1>Panduan WARES</h1><p className="mt-1 text-sm text-muted">Langkah penggunaan fitur inventaris dan permintaan.</p></header>
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div><h1>Panduan WARES</h1><p className="mt-1 text-sm text-muted">Langkah penggunaan fitur inventaris dan permintaan.</p></div>
+      <EksporExcel file="wares-panduan" sheets={[{
+        nama: "Panduan", kolom: ["Kebutuhan", "Langkah penggunaan", "Halaman"],
+        baris: panduan.map(({ label, langkah, href }) => [label, langkah, href]),
+      }]} />
+    </header>
     {baca && <p className="rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted">Mode baca spreadsheet final aktif. Penyimpanan permintaan dan stok belum tersedia pada mode ini.</p>}
     <div className="grid gap-4 md:grid-cols-2">
       {panduan.map(({ href, label, langkah }) => <Card key={href}><CardHeader className="pb-2"><CardTitle className="text-base">{label}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p className="text-muted">{langkah}</p><Link href={href} className="font-semibold text-brand-dark hover:underline">Buka fitur</Link></CardContent></Card>)}

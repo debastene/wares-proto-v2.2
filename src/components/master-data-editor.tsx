@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -803,6 +804,10 @@ export function MasterDataEditor({
           <Button type="button" variant="outline" onClick={() => void muatData(false)} disabled={menyegarkan}>
             {menyegarkan ? <Loader2 className="animate-spin" /> : <RefreshCw />} Perbarui
           </Button>
+          <EksporExcel file="wares-master-data" sheets={() => [{
+            nama: "Master Data", kolom: ["Nama Barang", "Bagian", "Tipe Barang", "ECR", "Satuan"],
+            baris: hasil.map((it) => [it.nama_barang, it.kategori, it.klasifikasi, it.ecr ?? "", it.satuan ?? ""]),
+          }]} />
           <p className="w-full text-xs text-muted" aria-live="polite">{hasil.length} dari {items.length} SKU</p>
         </div>
         {hasil.length ? (
@@ -929,7 +934,11 @@ export function MasterDataEditor({
               </Select>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <EksporExcel file="wares-master-data" sheets={() => [{
+              nama: "Master Data", kolom: ["Nama Barang", "Kategori", "Kode material", "Rak", "Area", "Lokasi", "Klasifikasi", "Satuan", "Status"],
+              baris: hasil.map((it) => [it.nama_barang, it.kategori, it.material_number, it.rack, it.area, it.lokasi, it.klasifikasi, it.satuan ?? "", it.status]),
+            }]} />
             <Button type="button" variant="outline" onClick={() => void muatData(false)} disabled={menyegarkan}>
               {menyegarkan ? <Loader2 className="animate-spin" /> : <RefreshCw />}
               Perbarui

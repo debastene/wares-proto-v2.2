@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 
 import { SuratRingkasan } from "@/components/surat-ringkasan";
+import { EksporExcel } from "@/components/ekspor-excel";
+import { tabelPermintaan } from "@/lib/ekspor-permintaan";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -506,6 +508,7 @@ export function PreviewPanel({
         </Button>
       </div>
 
+      <EksporExcel file="wares-draft-permintaan" label="Unduh draft Excel" sheets={() => tabelPermintaan(data, tanggal)} />
       <SuratRingkasan data={surat} />
 
       {saveState.kind === "submitting" ? (
@@ -638,7 +641,7 @@ export function PreviewPanel({
             id="konfirmasi"
             checked={dikonfirmasi}
             onCheckedChange={(v) => setDikonfirmasi(v === true)}
-            disabled={operasiBelumSelesai || saveState.kind === "success"}
+            disabled={readOnly || operasiBelumSelesai || saveState.kind === "success"}
             className="mt-0.5"
           />
           <Label htmlFor="konfirmasi" className="cursor-pointer text-sm font-normal leading-relaxed">
@@ -696,7 +699,7 @@ export function PreviewPanel({
             ) : (
               <>
                 <Save className="h-4 w-4" />
-                {modeEdit ? "Konfirmasi & Simpan Perubahan" : "Konfirmasi & Simpan"}
+                {readOnly ? "Simpan tidak tersedia" : modeEdit ? "Konfirmasi & Simpan Perubahan" : "Konfirmasi & Simpan"}
               </>
             )}
           </Button>

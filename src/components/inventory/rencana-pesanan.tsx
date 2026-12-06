@@ -13,6 +13,7 @@ import {
 } from "recharts";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { gayaTooltip, useLayarKecil, useWarnaGrafik } from "@/components/dashboard/warna-grafik";
 import type { OpOrder, SumberData } from "@/lib/inventory/types";
 import { cn, formatAngka, formatRupiah, tanggalIndonesia } from "@/lib/utils";
@@ -75,6 +76,10 @@ export function RencanaPesananView({
         <CardHeader className="gap-3 pb-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="text-base">Pilih review</CardTitle>
+            <EksporExcel file="wares-rencana-pesanan" sheets={() => [
+              { nama: "Pesanan review terpilih", kolom: ["Tanggal review", "Sparepart", "Mesin", "Jumlah pesan"], baris: pesananReview.map((r) => [reviewDates[idx] ?? "", r.nama, r.bagian, r.qty]) },
+              { nama: "Ringkasan review", kolom: ["Tanggal review", "Jumlah pesanan (satuan campur)", "SKU dipesan", "Nilai pesanan (Rp)"], baris: reviewDates.map((tanggal, i) => [tanggal, totalUnit[i] ?? null, jumlahSku[i] ?? null, nilaiPesanan[i] ?? null]) },
+            ]} />
             <select
               value={idx}
               onChange={(e) => setIdx(Number(e.target.value))}

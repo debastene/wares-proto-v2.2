@@ -1,7 +1,7 @@
 import { RequisitionForm } from "@/components/requisition-form";
 import { Alert } from "@/components/ui/alert";
 import { requireProfile } from "@/lib/auth";
-import { isLocalFinalMode, LOCAL_FINAL_READONLY_MESSAGE } from "@/lib/local-mode";
+import { isLocalFinalMode } from "@/lib/local-mode";
 
 export const metadata = { title: "Buat Permintaan — WARES" };
 
@@ -23,7 +23,6 @@ export default async function BuatPermintaanPage({
         </Alert>
       ) : null}
 
-      {finalLokal && <Alert variant="warning">{LOCAL_FINAL_READONLY_MESSAGE}</Alert>}
       <RequisitionForm profile={profile} readOnly={finalLokal} />
     </div>
   );

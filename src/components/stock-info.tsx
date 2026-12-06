@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, PackageSearch, RefreshCw, Search } from "lucide-react";
 
 import type { PilihanStok } from "@/components/item-combobox";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -177,6 +178,10 @@ export function StockInfo({ dariFinal = false }: { dariFinal?: boolean }) {
             {menyegarkan ? <Loader2 className="animate-spin" /> : <RefreshCw />}
             Perbarui
           </Button>
+          <EksporExcel file="wares-informasi-stok" sheets={() => [{
+            nama: "Informasi stok", kolom: dariFinal ? ["Sparepart", "Mesin", "Stok fisik", "Satuan"] : ["Sparepart", "Mesin", "Stok fisik", "Satuan", "Kode", "Rak", "Area", "Lokasi"],
+            baris: hasil.map((it) => [it.nama_barang, it.kategori, it.stok, it.satuan, ...(dariFinal ? [] : [it.kode_barang, it.rack ?? null, it.area ?? "", it.lokasi])]),
+          }]} />
         </div>
 
         <div className="mt-4 flex flex-col gap-1 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">

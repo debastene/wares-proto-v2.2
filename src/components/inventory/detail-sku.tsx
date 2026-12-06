@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { EksporExcel } from "@/components/ekspor-excel";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -93,7 +94,13 @@ export function DetailSkuView({
 
       <Card>
         <CardHeader className="gap-3 pb-3">
-          <CardTitle className="text-base">Daftar SKU ({terfilter.length})</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">Daftar SKU ({terfilter.length})</CardTitle>
+            <EksporExcel file="wares-detail-sku" sheets={() => [
+              { nama: "Daftar SKU", kolom: ["Sparepart", "Mesin", "Satuan", "Kriteria", "Pola", "ROP", "Safety stock", "Total RM", "Rata-rata per minggu", "Status"], baris: terfilter.map((r) => [r.sparepart, r.mesin, r.satuan, r.kriteria, r.pola, r.ropRekomendasi, r.ssRekomendasi, r.demand35.length ? r.totalKeluar35 : null, r.demand35.length ? r.rataPerMinggu : null, r.status]) },
+              { nama: "Pemakaian mingguan", kolom: ["Sparepart", "Mesin", "Satuan", ...minggu.map((m) => `Minggu ${m}`)], baris: terfilter.map((r) => [r.sparepart, r.mesin, r.satuan, ...minggu.map((_, i) => r.demand35[i] ?? null)]) },
+            ]} />
+          </div>
           <div className="flex flex-wrap gap-2">
             <Input
               placeholder="Cari sparepart…"

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { Input } from "@/components/ui/input";
 import type { KalenderData } from "@/lib/inventory/types";
 import { cn, formatAngka, tanggalIndonesia } from "@/lib/utils";
@@ -92,6 +93,11 @@ export function KalenderPemakaian({ data, hariIni, sku }: { data: KalenderData; 
             <p className="mt-1 text-sm text-muted">{tanggalIndonesia(awal)} – {tanggalIndonesia(akhir)}. PM dijadwalkan untuk interval ini. RM adalah estimasi kebutuhan. Pesanan mengikuti tanggal review OP_ORDER.</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <EksporExcel file="wares-jadwal-pm" sheets={() => [{
+              nama: "Kebutuhan periode",
+              kolom: ["Awal periode", "Akhir periode", "Sparepart", "Mesin", "Satuan", "PM terjadwal", "Estimasi RM", "Rencana pesan"],
+              baris: tampil.map((r) => [awal, akhir, r.nama, r.bagian, r.satuan, ...r.nilai]),
+            }]} />
             <select aria-label="Jenis kebutuhan" className={gayaSelect} value={filter} onChange={(e) => setFilter(Number(e.target.value))}>
               {jenis.map((label, index) => <option key={label} value={index}>{label}</option>)}
             </select>

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Pencil } from "lucide-react";
 
 import { AksiSurat } from "@/components/aksi-surat";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { SuratRingkasan } from "@/components/surat-ringkasan";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -101,6 +102,10 @@ export default async function DetailRiwayatPage({
         </div>
 
         <div className="flex flex-wrap gap-3">
+          <EksporExcel file="wares-detail-permintaan" sheets={[
+            { nama: "Detail permintaan", kolom: ["Tanggal", "Pekerjaan", "Lokasi", "Kategori", "Penyerah", "Penerima"], baris: [[surat.tanggal, surat.pekerjaan, surat.lokasi, surat.kategori.join(", "), surat.namaPenyerah, surat.namaPenerima]] },
+            { nama: "Daftar barang", kolom: ["Sparepart", "Satuan", "Jumlah diminta", "Jumlah diberikan"], baris: surat.items.map((it) => [it.nama_barang, it.satuan, it.jumlahPermintaan, it.jumlahDiberikan]) },
+          ]} />
           <Button variant="outline" asChild>
             <Link href="/riwayat">
               <ArrowLeft className="h-4 w-4" />

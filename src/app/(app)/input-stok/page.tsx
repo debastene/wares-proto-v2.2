@@ -1,8 +1,7 @@
 import { AksesTerkunci } from "@/components/akses-terkunci";
 import { InputStockForm } from "@/components/input-stock-form";
-import { Alert } from "@/components/ui/alert";
 import { requireProfile } from "@/lib/auth";
-import { isLocalFinalMode, LOCAL_FINAL_READONLY_MESSAGE } from "@/lib/local-mode";
+import { isLocalFinalMode } from "@/lib/local-mode";
 
 export const metadata = { title: "Input Stok — WARES" };
 
@@ -30,7 +29,6 @@ export default async function InputStokPage() {
           Catat kedatangan material. Halaman ini hanya dapat diakses administrator.
         </p>
       </div>
-      {finalLokal && <Alert variant="warning">{LOCAL_FINAL_READONLY_MESSAGE}</Alert>}
       <InputStockForm actorId={profile.id} readOnly={finalLokal} />
     </div>
   );

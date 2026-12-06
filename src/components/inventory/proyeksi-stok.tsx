@@ -5,6 +5,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { gayaTooltip, useWarnaGrafik } from "@/components/dashboard/warna-grafik";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { StatusBadge } from "@/components/inventory/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -119,7 +120,14 @@ export function ProyeksiStokView({ reviewDates, series, nilaiStok, sumber, skuAw
       <Card>
         <CardHeader className="flex-row items-center justify-between gap-3 pb-3">
           <CardTitle className="text-base">Filter proyeksi</CardTitle>
-          <Button variant="outline" size="sm" type="button" onClick={bersihkan}>Reset filter</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" type="button" onClick={bersihkan}>Reset filter</Button>
+            <EksporExcel file="wares-proyeksi-stok" sheets={() => [
+              { nama: "Prioritas SKU", kolom: ["Sparepart", "Mesin", "Satuan", "Status dashboard", "Target S", "Stok terendah", "Kekurangan pertama", "Review kurang"], baris: hasil.map((r) => [r.sku.nama, r.sku.bagian, r.sku.satuan, r.sku.status, r.sku.targetS, r.minimum, r.kurang[0]?.tanggal ?? null, r.kurang.length]) },
+              { nama: "Review SKU terpilih", kolom: ["Tanggal review", "Sparepart", "Satuan", "Stok proyeksi", "Target S", "Kekurangan", "Tiba pada interval", "Rencana pesan"], baris: data.map((r) => [r.tanggal, sku?.nama ?? "", sku?.satuan ?? "", r.stok, r.target, r.kurang, r.tiba, r.pesan]) },
+              { nama: "Ringkasan review", kolom: ["Tanggal review", "SKU kurang dalam filter", "Nilai stok semua SKU (Rp)"], baris: dataRingkas.map((r) => [r.tanggal, r.kurang, r.nilai]) },
+            ]} />
+          </div>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Filter id="proyeksi-cari" label="Cari sparepart"><Input id="proyeksi-cari" className="h-9" placeholder="Nama atau tipe sparepart…" value={cari} onChange={(e) => setCari(e.target.value)} /></Filter>

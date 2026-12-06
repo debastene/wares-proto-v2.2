@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { requireProfile } from "@/lib/auth";
+import { EksporExcel } from "@/components/ekspor-excel";
 import { isLocalFinalMode } from "@/lib/local-mode";
 import { cn } from "@/lib/utils";
 
@@ -121,7 +122,7 @@ export default async function HomePage() {
                 : "WARES membantu pencatatan permintaan, pengeluaran, dan kedatangan material dalam satu alur yang terhubung dengan data stok gudang."}
             </p>
             {memakaiFinal && (
-              <Link className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-brand-dark" href="/dashboard">
+              <Link className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-brand-dark" href="/dashboard" prefetch={false}>
                 Buka grafik spreadsheet final
                 <ArrowRight className="h-4 w-4" />
               </Link>
@@ -145,17 +146,22 @@ export default async function HomePage() {
       </section>
 
       <section aria-labelledby="menu-utama">
-        <div>
-          <h2 id="menu-utama">Pilih layanan</h2>
-          <p className="mt-1.5 text-sm text-muted">
-            Buka halaman yang Anda perlukan untuk melanjutkan pekerjaan.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="menu-utama">Pilih layanan</h2>
+            <p className="mt-1.5 text-sm text-muted">Buka halaman yang Anda perlukan untuk melanjutkan pekerjaan.</p>
+          </div>
+          <EksporExcel file="wares-daftar-layanan" sheets={[{
+            nama: "Layanan WARES", kolom: ["Fitur", "Keterangan", "Halaman", "Akses"],
+            baris: menu.map((item) => [item.judul, item.deskripsi, item.href, item.terkunci ? "Khusus admin" : "Tersedia"]),
+          }]} />
         </div>
 
         <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {menu.map((item) => (
             <Link
               key={item.href}
+              prefetch={false}
               href={item.href}
               className={cn(
                 "group flex min-h-48 flex-col rounded-xl border bg-surface p-5 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 sm:p-6",
