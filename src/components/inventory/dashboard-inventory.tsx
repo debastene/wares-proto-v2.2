@@ -8,7 +8,7 @@ import { AlertTriangle, PackageCheck, ShoppingCart, Boxes } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/inventory/status-badge";
-import type { DashboardInventory, SumberData } from "@/lib/inventory/types";
+import type { DashboardInventory, RingkasanDashboard, SumberData } from "@/lib/inventory/types";
 import { formatAngka, formatRupiah, tanggalIndonesia, cn } from "@/lib/utils";
 
 const STATUS_URUT: Record<string, number> = { Kritis: 0, "Pesan sekarang": 1, Cukup: 2 };
@@ -16,11 +16,13 @@ const STATUS_URUT: Record<string, number> = { Kritis: 0, "Pesan sekarang": 1, Cu
 export function DashboardInventoryView({
   data,
   sumber,
+  filterGrafik,
   grafik,
   children,
 }: {
   data: DashboardInventory;
   sumber: SumberData;
+  filterGrafik: ReactNode;
   grafik?: ReactNode;
   children?: ReactNode;
 }) {
@@ -48,31 +50,8 @@ export function DashboardInventoryView({
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Dashboard Status Sparepart</h1>
-          <p className="mt-1 text-sm text-muted">
-            Posisi persediaan pada review {tanggalIndonesia(ringkasan.tanggalAcuan)} · R ={" "}
-            {formatAngka(ringkasan.periodeReviewHari)} hari · service level{" "}
-            {formatAngka(ringkasan.serviceLevel * 100)}%
-          </p>
-        </div>
-        <span
-          className={cn(
-            "inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium",
-            sumber === "sheets"
-              ? "border-brand/30 bg-brand-light text-brand-dark"
-              : "border-gold/40 bg-gold/15 text-gold-ink"
-          )}
-          title={
-            sumber === "sheets"
-              ? "Angka dibaca langsung dari Google Sheets model."
-              : "Angka dari fixture lokal hasil ekstraksi Excel (Apps Script belum di-deploy)."
-          }
-        >
-          Sumber: {sumber === "sheets" ? "Google Sheets" : "fixture (Excel)"}
-        </span>
-      </header>
+      <DashboardHeader ringkasan={ringkasan} sumber={sumber} />
+      {filterGrafik}
 
       {/* Kartu ringkasan */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -226,6 +205,27 @@ export function DashboardInventoryView({
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export function DashboardHeader({ ringkasan, sumber }: { ringkasan: RingkasanDashboard; sumber: SumberData }) {
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold text-ink">Dashboard Status Sparepart</h1>
+        <p className="mt-1 text-sm text-muted">
+          Posisi persediaan pada review {tanggalIndonesia(ringkasan.tanggalAcuan)} · R ={" "}
+          {formatAngka(ringkasan.periodeReviewHari)} hari · service level{" "}
+          {formatAngka(ringkasan.serviceLevel * 100)}%
+        </p>
+      </div>
+      <span className={cn(
+        "inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium",
+        sumber === "sheets" ? "border-brand/30 bg-brand-light text-brand-dark" : "border-gold/40 bg-gold/15 text-gold-ink"
+      )}>
+        Sumber: {sumber === "sheets" ? "Google Sheets" : "fixture (Excel)"}
+      </span>
+    </header>
   );
 }
 

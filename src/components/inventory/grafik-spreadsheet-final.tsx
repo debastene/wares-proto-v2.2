@@ -10,7 +10,8 @@ import { gayaTooltip, useWarnaGrafik, type WarnaGrafik } from "@/components/dash
 import { EksporExcel } from "@/components/ekspor-excel";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import type { GrafikSheetFinal } from "@/lib/inventory/types";
+import type { GrafikDashboardSku } from "@/lib/inventory/dashboard-sku";
+import type { GrafikSheetFinal, ItemDashboard } from "@/lib/inventory/types";
 import { formatAngka } from "@/lib/utils";
 
 const kelompok = [
@@ -79,14 +80,13 @@ function GrafikDekatLayar({ height, children }: { height: number; children: Reac
   </div>;
 }
 
-function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik }) {
+function Grafik({ data, warna, keterangan }: { data: GrafikSheetFinal; warna: WarnaGrafik; keterangan?: string }) {
   const format = (value: number) => formatNilai(value, data.unit);
   const tick = { fontSize: 11, fill: warna.sumbu };
   const bar = data.type === "bar";
   const pie = data.type === "pie";
   const points = pie ? data.points.filter(({ values }) => (values[0] ?? 0) > 0) : data.points;
   const punyaData = points.some(({ values }) => values.some((value) => value !== null));
-  const transaksiKosong = data.sheet === "TRANSAKSI" && punyaData && points.every(({ values }) => values[0] === 0);
   const kritis = data.sheet === "DASHBOARD" ? data.points.find(({ label }) => label === "Kritis")?.values[0] : undefined;
   const warnaBagian = (label: string, index: number) => {
     if (data.sheet === "DASHBOARD") {
@@ -117,9 +117,7 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
             ))}
           </dl>
         )}
-        {transaksiKosong ? (
-          <p className="text-sm text-muted">0 transaksi tercatat di tab TRANSAKSI.</p>
-        ) : punyaData ? (
+        {punyaData ? (
           <>
             <GrafikDekatLayar height={bar ? Math.max(224, points.length * 25 + 50) : 232}>
               <ResponsiveContainer width="100%" height="100%" minWidth={0} debounce={40}>
@@ -183,16 +181,37 @@ function Grafik({ data, warna }: { data: GrafikSheetFinal; warna: WarnaGrafik })
           </>
         ) : (
           <p className="flex min-h-44 items-center justify-center border-t border-border text-sm text-muted">
-            {data.sheet === "TRANSAKSI" ? "Data tab TRANSAKSI belum dapat dibaca." : "Belum ada angka yang bisa ditampilkan."}
+            Belum ada angka yang bisa ditampilkan.
           </p>
         )}
         <p className="mt-3 rounded-lg bg-bg px-3 py-2 text-xs leading-relaxed text-muted">
           <strong className="text-ink">Cara baca</strong>{" "}
           {typeof kritis === "number" ? `${formatAngka(kritis)} SKU berstatus kritis. ` : ""}
-          {interpretasi[data.sheet.trim()] ?? "Bandingkan nilai antarperiode atau kategori. Arahkan penunjuk ke grafik untuk membaca nilai per titik."}
+          {keterangan ?? interpretasi[data.sheet.trim()] ?? "Bandingkan nilai antarperiode atau kategori. Arahkan penunjuk ke grafik untuk membaca nilai per titik."}
         </p>
       </CardContent>
     </Card>
+  );
+}
+
+export function GrafikDashboardPerSku({ grafik, sku }: { grafik: GrafikDashboardSku[]; sku: ItemDashboard }) {
+  const warna = useWarnaGrafik();
+  return (
+    <section className="space-y-4" aria-labelledby="grafik-sku">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-xl font-semibold text-ink" id="grafik-sku">Grafik per SKU</h3>
+        <EksporExcel label="Unduh grafik SKU" file={`wares-dashboard-sku-${sku.no}`} sheets={() => [{
+          nama: "Grafik SKU",
+          kolom: ["Sparepart", "Mesin", "Tab sumber", "Grafik", "Periode atau kategori", "Seri", "Satuan", "Nilai"],
+          baris: grafik.flatMap((chart) => chart.points.flatMap(({ label, values }) =>
+            chart.series.map((seri, index) => [sku.sparepart, sku.mesin, chart.sheet, chart.title, label, seri, chart.unit, values[index] ?? null])
+          )),
+        }]} />
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {grafik.map((data) => <Grafik key={data.sheet} data={data} warna={warna} keterangan={data.keterangan} />)}
+      </div>
+    </section>
   );
 }
 
@@ -201,10 +220,13 @@ export function GrafikSpreadsheetFinal({ grafik, modeLive }: {
   modeLive: boolean;
 }) {
   const warna = useWarnaGrafik();
-  const perSheet = new Map((grafik ?? []).map((data) => [data.sheet.trim(), data]));
+  const tampil = grafik?.filter(({ sheet, points }) =>
+    sheet.trim() !== "TRANSAKSI" || points.some(({ values }) => (values[0] ?? 0) > 0)
+  );
+  const perSheet = new Map((tampil ?? []).map((data) => [data.sheet.trim(), data]));
   const sections = kelompok.map(({ id, label, sheets }) => ({ id, label, charts: sheets.flatMap((sheet) => perSheet.get(sheet) ?? []) })).filter(({ charts }) => charts.length > 0);
   const terkelompok = new Set(kelompok.flatMap(({ sheets }) => sheets));
-  const lain = (grafik ?? []).filter(({ sheet }) => !terkelompok.has(sheet.trim()));
+  const lain = (tampil ?? []).filter(({ sheet }) => !terkelompok.has(sheet.trim()));
   if (lain.length) sections.push({ id: "grafik-lain", label: "Grafik Lainnya", charts: lain });
 
   return (
@@ -212,7 +234,7 @@ export function GrafikSpreadsheetFinal({ grafik, modeLive }: {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold text-ink" id="grafik-final">Grafik spreadsheet final</h2>
-          {grafik && <p className="mt-1 text-sm text-muted">{grafik.length} dari {grafik.length} tab Google Sheets tersedia untuk peran ini.</p>}
+          {tampil && <p className="mt-1 text-sm text-muted">{tampil.length} grafik tersedia.</p>}
         </div>
         {grafik && <EksporExcel label="Unduh data grafik" file="wares-data-grafik" sheets={() => [{
           nama: "Data grafik",
