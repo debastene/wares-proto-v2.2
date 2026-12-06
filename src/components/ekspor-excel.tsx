@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { TabelExcel } from "@/lib/ekspor-excel";
@@ -12,8 +12,11 @@ export function EksporExcel({ file, sheets, label = "Unduh Excel", disabled = fa
   label?: string;
   disabled?: boolean;
 }) {
+  const [siap, setSiap] = useState(false);
   const [sibuk, setSibuk] = useState(false);
   const [pesan, setPesan] = useState("");
+
+  useEffect(() => setSiap(true), []);
 
   async function unduh() {
     setSibuk(true);
@@ -44,7 +47,7 @@ export function EksporExcel({ file, sheets, label = "Unduh Excel", disabled = fa
   }
 
   return <div className="flex flex-wrap items-center gap-2">
-    <Button type="button" size="sm" variant="outline" disabled={disabled || sibuk} onClick={unduh}>
+    <Button type="button" size="sm" variant="outline" disabled={!siap || disabled || sibuk} onClick={unduh}>
       {sibuk ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
       {sibuk ? "Menyiapkan Excel…" : label}
     </Button>
